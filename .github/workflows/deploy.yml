@@ -1,0 +1,74 @@
+name: Deploy
+
+# Builds the site and publishes it to GitHub Pages (election.wes-griffin.com).
+# The scheduled run refreshes the unofficial 2026 results from Open America and Wikipedia
+# before each build. The page itself also polls Open America in the browser.
+# Once certified 2026 data is folded into the data build, delete the `schedule` block.
+# GitHub pauses scheduled workflows after 60 days without commits; re-enable from the Actions tab if needed.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "17 * * * *" # hourly, off the top of the hour
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 24
+          cache: npm
+
+      - run: npm ci --no-audit --no-fund
+
+      # Start from the live file that is deployed now, not the one in the last commit, so that
+      # "keep the last good data" in the refresh script falls back to the previous hourly run.
+      # Before the first deploy this fails harmlessly and the committed file is used.
+      - name: Seed from the deployed live file
+        run: |
+          if curl -fsSL --max-time 30 https://election.wes-griffin.com/live/2026.json -o /tmp/live.json \
+            && node -e 'const f=require("/tmp/live.json"); if (!f.states || f.year !== 2026) process.exit(1)'; then
+            cp /tmp/live.json public/live/2026.json
+            echo "seeded from the deployed file"
+          else
+            echo "no deployed file yet; using the committed one"
+          fi
+
+      # The script keeps the last good data for anything a source fails to return. A hard failure or a
+      # timeout leaves the seeded file in place and the build continues.
+      - name: Refresh live 2026 results
+        timeout-minutes: 8
+        continue-on-error: true
+        run: npm run data:live
+
+      - run: npm run build
+
+      - uses: actions/configure-pages@v5
+
+      - uses: actions/upload-pages-artifact@v4
+        with:
+          path: dist
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4

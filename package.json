@@ -1,0 +1,29 @@
+{
+  "name": "election-hub",
+  "private": true,
+  "version": "2.0.0",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "data:fetch": "node scripts/fetch-raw.mjs",
+    "data:build": "node scripts/build-data.mjs",
+    "typecheck": "tsc --noEmit",
+    "data:live": "node scripts/fetch-live-2026.mjs",
+    "data:history": "node scripts/fetch-wikipedia-history.mjs",
+    "data:legislature": "node scripts/fetch-legislature-seats.mjs"
+  },
+  "dependencies": {
+    "react": "^19.2.0",
+    "react-dom": "^19.2.0"
+  },
+  "devDependencies": {
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vitejs/plugin-react": "^5.0.0",
+    "typescript": "^5.7.0",
+    "vite": "^7.0.0",
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+  }
+}
