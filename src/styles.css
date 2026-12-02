@@ -235,6 +235,8 @@ p {
 }
 .seg {
   display: inline-flex;
+  flex-wrap: wrap; /* five office buttons do not fit one row on a phone */
+  max-width: 100%;
   background: var(--surface);
   border: 1px solid var(--border);
   border-radius: 9px;
