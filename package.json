@@ -12,7 +12,8 @@
     "typecheck": "tsc --noEmit",
     "data:live": "node scripts/fetch-live-2026.mjs",
     "data:history": "node scripts/fetch-wikipedia-history.mjs",
-    "data:legislature": "node scripts/fetch-legislature-seats.mjs"
+    "data:legislature": "node scripts/fetch-legislature-seats.mjs",
+    "data:polls": "node scripts/fetch-polls-2028.mjs"
   },
   "dependencies": {
     "react": "^19.2.0",

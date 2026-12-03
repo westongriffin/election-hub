@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import type { Office } from "./types";
 import { YEARS, dataset } from "./data";
 
@@ -43,4 +43,41 @@ export function useRoute(): [Route, (patch: Partial<Route>) => void] {
     else setRoute(next);
   };
   return [route, update];
+}
+
+// ---------------------------------------------------------------------------
+// 2028 forecast page: "#/2028", with the scenario as the query ("#/2028?m=Vance%7CNewsom&s=2&o=PA:R").
+// ---------------------------------------------------------------------------
+
+export type Page = "history" | "forecast";
+export const FORECAST_HASH = "#/2028";
+
+/** True for "#/2028", "#2028", "#/2028?…" and "#/2028/…". */
+export function isForecastHash(hash: string): boolean {
+  return /^#\/?2028(?:[/?]|$)/.test(hash);
+}
+
+/** The scenario query of a forecast hash, without "?" ("" when there is none). */
+export function forecastQuery(hash: string): string {
+  if (!isForecastHash(hash)) return "";
+  const i = hash.indexOf("?");
+  return i >= 0 ? hash.slice(i + 1) : "";
+}
+
+/** Rewrite the forecast scenario in the address without adding a history entry (no hashchange fires). */
+export function replaceForecastQuery(query: string): void {
+  const hash = query ? `${FORECAST_HASH}?${query}` : FORECAST_HASH;
+  if (window.location.hash === hash) return;
+  window.history.replaceState(window.history.state, "", `${window.location.pathname}${window.location.search}${hash}`);
+}
+
+function subscribeHash(cb: () => void) {
+  window.addEventListener("hashchange", cb);
+  return () => window.removeEventListener("hashchange", cb);
+}
+const pageSnapshot = (): Page => (isForecastHash(window.location.hash) ? "forecast" : "history");
+
+/** Which page the hash points at. */
+export function usePage(): Page {
+  return useSyncExternalStore(subscribeHash, pageSnapshot);
 }

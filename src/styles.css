@@ -961,3 +961,627 @@ tr.clickable:focus-visible {
   outline: 2px solid var(--accent, var(--D));
   outline-offset: -2px;
 }
+
+/* ==========================================================================
+   2028 forecast (#/2028). Everything below is scoped to .fc-* classes.
+   The page root sets the --D-1..4, --R-1..4, --mid, --fc-on-strong and
+   --fc-hatch variables inline for the current theme.
+   ========================================================================== */
+.fc-navlink {
+  color: var(--accent);
+  text-decoration: none;
+  padding: 2px 4px;
+  border-radius: 6px;
+}
+.fc-navlink:hover,
+.fc-navlink:focus-visible {
+  background: var(--surface-2);
+}
+.fc-navlink-2028 {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  box-shadow: var(--shadow);
+  border-radius: 8px;
+  padding: 7px 12px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fc-title {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 12px;
+}
+.fc-badge {
+  display: inline-block;
+  margin-left: 10px;
+  vertical-align: middle;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  color: var(--ink-2);
+  border: 1px solid var(--axis);
+  border-radius: 999px;
+  padding: 2px 8px;
+  white-space: nowrap;
+}
+.fc-caveat {
+  margin: 0;
+  font-size: 14px;
+  color: var(--ink-2);
+  max-width: 72ch;
+}
+.fc-state {
+  margin-bottom: 16px;
+}
+.fc-note {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 14px;
+}
+.fc-note-close {
+  flex: none;
+  min-width: 32px;
+  min-height: 32px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 18px;
+  line-height: 1;
+  cursor: pointer;
+}
+.fc-note-close:hover {
+  background: var(--surface-2);
+}
+.fc-note-close:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.fc-state.fc-error {
+  border-color: var(--R);
+  display: grid;
+  gap: 6px;
+}
+.fc-d {
+  color: var(--D);
+}
+.fc-r {
+  color: var(--R);
+}
+
+/* Sticky electoral-vote bar */
+.fc-evbar {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 10px 16px 10px;
+  margin-bottom: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.fc-ev-nums {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 8px;
+}
+.fc-ev-side {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  min-width: 0;
+}
+.fc-ev-side.R {
+  justify-content: flex-end;
+}
+.fc-ev-side strong {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  line-height: 1.1;
+  min-width: 3ch;
+}
+.fc-ev-side.D strong {
+  color: var(--D);
+}
+.fc-ev-side.R strong {
+  color: var(--R);
+  text-align: right;
+}
+.fc-ev-side.won strong::after {
+  content: " ✓";
+  font-size: 18px;
+}
+.fc-ev-name {
+  font-weight: 600;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-ev-mid {
+  text-align: center;
+  font-size: 13px;
+  color: var(--ink-2);
+  padding-bottom: 4px;
+  white-space: nowrap;
+}
+.fc-ev-track {
+  position: relative;
+  display: flex;
+  height: 18px;
+  margin: 6px 0 6px;
+  border-radius: 6px;
+  overflow: visible;
+  background: var(--surface-2);
+}
+.fc-ev-seg {
+  display: block;
+  height: 100%;
+  border-right: 1px solid var(--surface);
+  box-sizing: border-box;
+  transition: width 0.2s ease;
+}
+.fc-ev-seg:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.fc-ev-seg:nth-last-child(2) {
+  border-radius: 0 6px 6px 0;
+  border-right: 0;
+}
+.fc-ev-seg.hatch,
+.fc-chip.hatch,
+.fc-tap.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--fc-hatch) 0 2px, transparent 2px 6px) !important;
+}
+.fc-chip.hatch,
+.fc-tap.hatch {
+  text-shadow: 0 0 2px var(--fc-fill), 0 0 3px var(--fc-fill), 0 0 5px var(--fc-fill);
+}
+.fc-ev-270 {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--ink);
+  transform: translateX(-1px);
+}
+.fc-ev-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+@media (prefers-reduced-motion: reduce) {
+  .fc-ev-seg {
+    transition: none;
+  }
+}
+@media (max-width: 520px) {
+  .fc-evbar {
+    padding: 8px 10px;
+  }
+  .fc-ev-side {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 0;
+  }
+  .fc-ev-side.R {
+    align-items: flex-end;
+  }
+  .fc-ev-side.R strong {
+    order: 2;
+  }
+  .fc-ev-side strong {
+    font-size: 22px;
+    white-space: nowrap;
+  }
+  .fc-ev-name {
+    font-size: 13px;
+    max-width: 100%;
+  }
+  .fc-ev-sep,
+  .fc-ev-goal:not(.keep) {
+    display: none;
+  }
+  .fc-ev-toss + .fc-ev-sep + .fc-ev-goal.keep {
+    display: block;
+  }
+  .fc-ev-meta {
+    font-size: 12px;
+  }
+  /* Names and totals on one row, the middle text on its own row, so long names are not cut. */
+  .fc-ev-nums {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    grid-template-areas: "d r" "mid mid";
+    row-gap: 2px;
+  }
+  .fc-ev-side.D {
+    grid-area: d;
+  }
+  .fc-ev-side.R {
+    grid-area: r;
+  }
+  .fc-ev-mid {
+    grid-area: mid;
+    padding-bottom: 0;
+    white-space: normal;
+  }
+  .fc-badge {
+    display: table;
+    margin: 6px 0 0;
+  }
+  .fc-panel .seg {
+    display: flex;
+    flex-wrap: nowrap;
+  }
+  .fc-panel .seg button {
+    flex: 1 1 auto;
+    padding: 6px 6px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+}
+.fc-ev-meta strong,
+.fc-nowrap {
+  white-space: nowrap;
+}
+
+/* Editable map */
+.fc-map {
+  touch-action: manipulation;
+}
+.us-map path.fc-hatch-overlay {
+  stroke: none;
+  pointer-events: none;
+}
+.fc-map text.fc-on-strong {
+  fill: var(--fc-on-strong);
+}
+.fc-map .fc-map-ev {
+  font-size: 9.5px;
+  font-weight: 500;
+}
+.fc-map text.fc-map-note {
+  font-size: 11px;
+  font-weight: 600;
+  fill: var(--muted);
+}
+.fc-tile {
+  cursor: pointer;
+  outline: none;
+}
+.fc-tile rect:first-child {
+  stroke: var(--border);
+  stroke-width: 1;
+}
+.fc-tile:hover rect:first-child,
+.fc-tile:focus rect:first-child,
+.fc-tile.picked rect:first-child {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.fc-legend {
+  gap: 4px 12px;
+}
+.fc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+.fc-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 10px;
+  border-radius: 2px;
+}
+.fc-swatch.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--fc-hatch) 0 2px, transparent 2px 5px) !important;
+}
+.fc-map-hint {
+  text-align: center;
+  margin-top: 6px;
+}
+/* Phones: small states and districts as tappable buttons under the map (ForecastMap, below 600 px). */
+.fc-tapgrid {
+  display: grid;
+  gap: 10px;
+  margin: 8px 0 4px;
+}
+.fc-tapgroup-title {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+  margin-bottom: 4px;
+}
+.fc-tapgroup-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(60px, 1fr));
+  gap: 6px;
+}
+.fc-tap {
+  min-width: 44px;
+  min-height: 36px;
+  padding: 4px 6px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  color: var(--ink);
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.fc-tap.strong {
+  color: var(--fc-on-strong);
+}
+.fc-tap:hover {
+  border-color: var(--ink-2);
+}
+.fc-tap:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+
+/* Scenario panel */
+.fc-panel {
+  display: grid;
+  gap: 14px;
+}
+.fc-panel-row {
+  display: grid;
+  gap: 12px;
+}
+.fc-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.fc-field .select {
+  width: 100%;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.fc-label {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.fc-sliders {
+  display: grid;
+  gap: 12px;
+}
+.fc-slider {
+  display: grid;
+  gap: 2px;
+}
+.fc-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.fc-shift {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.fc-shift.D {
+  color: var(--D);
+}
+.fc-shift.R {
+  color: var(--R);
+}
+.fc-slider input[type="range"] {
+  width: 100%;
+  margin: 2px 0;
+  accent-color: var(--ink-2);
+}
+.fc-slider-scale {
+  display: flex;
+  justify-content: space-between;
+  font-size: 11.5px;
+}
+.fc-slider-hint {
+  font-size: 11.5px;
+}
+.fc-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.fc-btn {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 12px;
+  box-shadow: var(--shadow);
+  font-weight: 550;
+  min-width: 0;
+}
+.fc-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.fc-btn:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+.fc-btn.primary {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+  min-width: 96px;
+}
+.fc-btn.primary:hover {
+  opacity: 0.9;
+  background: var(--ink);
+}
+
+/* Projection and poll tables */
+.fc-table th.left,
+.fc-table td.left {
+  text-align: left;
+}
+.fc-table td {
+  vertical-align: middle;
+}
+.fc-chip {
+  display: inline-block;
+  min-width: 68px;
+  text-align: center;
+  border-radius: 999px;
+  padding: 1px 8px;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink);
+}
+.fc-chip.strong {
+  color: var(--fc-on-strong);
+}
+.fc-table tr.fc-tp td {
+  background: var(--surface-2);
+  font-weight: 600;
+}
+.fc-table tr.fc-tp td:first-child {
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+.fc-tag {
+  display: inline-block;
+  margin-left: 8px;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  border: 1px solid var(--ink-2);
+  color: var(--ink-2);
+  border-radius: 4px;
+  padding: 0 5px;
+}
+.fc-row-select {
+  padding: 3px 26px 3px 8px;
+  font-size: 13px;
+  box-shadow: none;
+  background-position: calc(100% - 13px) 55%, calc(100% - 8px) 55%;
+}
+.fc-table tr.fc-overridden .fc-row-select,
+.fc-plist li.fc-overridden .fc-row-select {
+  border-color: var(--ink-2);
+  font-weight: 600;
+}
+/* Phones: projections as two-line rows (ProjectionTable, below 520 px). */
+.fc-plist {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+.fc-plist li {
+  display: grid;
+  gap: 4px;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+}
+.fc-plist li:last-child {
+  border-bottom: 0;
+}
+.fc-plist li.fc-tp {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--ink);
+  padding-left: 10px;
+}
+.fc-plist-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fc-plist-name {
+  font-weight: 600;
+  min-width: 0;
+}
+.fc-plist-top .fc-row-select {
+  flex: none;
+  max-width: 48%;
+  min-height: 32px;
+}
+.fc-plist-facts {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 10px;
+  font-size: 13px;
+}
+.fc-polllist h3 {
+  margin-bottom: 6px;
+  color: var(--ink);
+}
+.fc-polllist h4 {
+  margin: 12px 0 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+}
+.fc-polls td:first-child {
+  white-space: normal;
+  min-width: 140px;
+}
+
+/* Nomination averages */
+.fc-nom-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 8px;
+}
+.fc-nom-list li {
+  display: grid;
+  grid-template-columns: minmax(90px, 1.2fr) 2fr 52px auto;
+  align-items: center;
+  gap: 10px;
+  font-size: 13.5px;
+}
+.fc-nom-name {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.fc-nom-bar {
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.fc-nom-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+}
+.fc-nom-list strong {
+  text-align: right;
+}
+@media (max-width: 520px) {
+  .fc-nom-list li {
+    grid-template-columns: minmax(80px, 1fr) 1fr 48px;
+  }
+  .fc-nom-list li > .muted {
+    display: none;
+  }
+}
+/* ==== end 2028 forecast ==== */
+
+/* Integrator: on wide screens the map card keeps its own height and stays in view while the taller scenario panel scrolls. */
+@media (min-width: 880px) {
+  .fc-grid > .fc-map-card {
+    align-self: start;
+    position: sticky;
+    top: 12px;
+  }
+}

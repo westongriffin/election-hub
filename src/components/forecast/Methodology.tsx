@@ -1,0 +1,70 @@
+import type { PollsFile } from "../../lib/forecast/types";
+import { fmtDate } from "./shared";
+
+export function Methodology({ file }: { file: PollsFile }) {
+  return (
+    <div className="card span-12 notes fc-method">
+      <h2>How this forecast works</h2>
+      <ul>
+        <li>
+          <strong>Not a prediction.</strong> These are hypothetical matchups almost two years before the election. Neither party has a nominee, most
+          candidates have not declared, and early general-election polls have a weak record this far out. Treat the numbers as a way to explore
+          scenarios, not as odds.
+        </li>
+        <li>
+          <strong>Polls.</strong> Every head-to-head and primary poll comes from Wikipedia's polling tables (see sources below), read{" "}
+          {fmtDate(file.generatedAt)}. Margins are two-party margins: (D − R) / (D + R), so undecided and third-party shares drop out.
+        </li>
+        <li>
+          <strong>Weighting.</strong> A poll's weight halves every 120 days after it ends. Larger samples count more (square root of the sample over
+          1,000, capped at 3,000; 0.6 when not reported). Likely voters count 1.0, registered voters 0.9, unspecified voters 0.85 and adults 0.75.
+          Each older poll from the same pollster counts half as much as its next newer one, so no firm dominates. Polls more than two years old are
+          dropped.
+        </li>
+        <li>
+          <strong>States.</strong> With the poll projection, every state starts from its 2024 two-party margin and moves by the same amount as the
+          national average moved from 2024 (uniform swing). Where a state has its own polls for the matchup, they are blended in with weight
+          W / (W + 1.5), W being the summed poll weight, so one poll moves a state partway and several polls move it most of the way. A statewide poll of Maine
+          or Nebraska moves that state's districts by the same amount, unless a district has polls of its own. "2024 result"
+          and "2020 result" start every state from that year's margin instead. Your national and regional swings are added on top.
+        </li>
+        <li>
+          <strong>Uncertainty.</strong> The error widens with time to the election: national ±(2.5 + 4.5t), regional ±(1.5 + 1.0t) and state
+          ±(2.5 + 2.0t) points (one standard deviation), with t = √(days to election / 730), capped at 800 days. Maine's and Nebraska's districts add ±2.0 points of their
+          own.
+        </li>
+        <li>
+          <strong>Simulation.</strong> 10,000 simulated elections draw one national error, one per region, one per state (shared with its districts)
+          and one per district, so neighbouring states move together. Win probabilities, the 80% range of electoral votes and the 269–269 tie share
+          come from those runs. States you set to a party stay fixed; states you set to tossup are left out of the count above but still simulated.
+        </li>
+        <li>
+          <strong>Ratings.</strong> From the chance of a Democratic win: Safe D at 95% or more, Likely D 80%, Lean D 60%, Tossup between 40% and 60%,
+          and the same thresholds for Republicans. The electoral-vote count gives each state to the side its projected margin favours. The tipping
+          point is the state that delivers the 270th vote when states are lined up from the winner's best to worst; none is marked
+          when the count is tied at 269, when neither side reaches 270, or when the 270th vote comes from a state you set to tossup.
+        </li>
+        <li>
+          <strong>Electoral votes</strong> follow the 2020 census apportionment (unchanged for 2028). Maine and Nebraska award two votes statewide and
+          one per congressional district; the district baselines are the 2020 and 2024 presidential results by district.
+        </li>
+      </ul>
+      <h3 style={{ marginTop: 12 }}>Sources</h3>
+      <ul>
+        {file.sources.map((s) => (
+          <li key={s.url}>
+            <a href={s.url} target="_blank" rel="noopener noreferrer">
+              {s.title}
+            </a>{" "}
+            (Wikipedia,{" "}
+            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">
+              CC BY-SA 4.0
+            </a>
+            )
+          </li>
+        ))}
+        <li>Past results: MIT Election Data + Science Lab presidential returns (as on the rest of this site) and district results compiled from Wikipedia.</li>
+      </ul>
+    </div>
+  );
+}

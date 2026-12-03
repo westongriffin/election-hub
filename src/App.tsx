@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, useSyncExternalStore } from "react";
+import { Suspense, lazy, useEffect, useMemo, useState, useSyncExternalStore } from "react";
 import { UsMap } from "./components/UsMap";
 import { LineChart, type Series } from "./components/LineChart";
 import { PartyChart } from "./components/PartyChart";
@@ -15,10 +15,21 @@ import { raceSummary } from "./components/Tables";
 import { governorPrior, liveHouseSeats, senatePrior, senatePriorFor } from "./lib/balance";
 import { LIVE_YEAR, OFFICE_META, PARTY_META, YEARS, liveFile, margin, n, stateCycle, stateList, stateName, statePartyVotes, usCycle, usPartyVotes, yearsFor } from "./lib/data";
 import { getSnapshot, startLive, subscribe } from "./lib/liveStore";
-import { useRoute } from "./lib/route";
+import { usePage, useRoute } from "./lib/route";
 import type { Office } from "./lib/types";
 
 const OFFICES: Office[] = ["house", "senate", "president", "governor", "legislature"];
+
+// The 2028 forecast is its own chunk: the history pages never load the model or the poll file.
+const Forecast2028 = lazy(() => import("./pages/Forecast2028").then((m) => ({ default: m.Forecast2028 })));
+
+const DARK_QUERY = "(prefers-color-scheme: dark)";
+function subscribeSystemDark(cb: () => void) {
+  const mq = window.matchMedia(DARK_QUERY);
+  mq.addEventListener("change", cb);
+  return () => mq.removeEventListener("change", cb);
+}
+const systemDarkSnapshot = () => window.matchMedia(DARK_QUERY).matches;
 
 function useTheme() {
   const [theme, setTheme] = useState<"light" | "dark" | null>(() => {
@@ -38,14 +49,30 @@ function useTheme() {
       /* private mode */
     }
   }, [theme]);
-  const isDark = theme ? theme === "dark" : window.matchMedia("(prefers-color-scheme: dark)").matches;
+  // Follow the system setting live when no theme is forced (the 2028 map ramp is chosen from this).
+  const systemDark = useSyncExternalStore(subscribeSystemDark, systemDarkSnapshot);
+  const isDark = theme ? theme === "dark" : systemDark;
   return { isDark, toggle: () => setTheme(isDark ? "light" : "dark") };
 }
 
+type Theme = ReturnType<typeof useTheme>;
+
 export function App() {
+  const page = usePage();
+  const theme = useTheme();
+  if (page === "forecast")
+    return (
+      <Suspense fallback={<div className="app muted">Loading the 2028 forecast…</div>}>
+        <Forecast2028 isDark={theme.isDark} onToggleTheme={theme.toggle} />
+      </Suspense>
+    );
+  return <HistoryApp theme={theme} />;
+}
+
+function HistoryApp({ theme }: { theme: Theme }) {
   const [route, go] = useRoute();
   const { abbr, office } = route;
-  const { isDark, toggle } = useTheme();
+  const { isDark, toggle } = theme;
   const [mode, setMode] = useState<"votes" | "share">("votes");
   const live = useSyncExternalStore(subscribe, getSnapshot);
   useEffect(() => startLive(), []);
@@ -226,6 +253,9 @@ export function App() {
           )}
         </nav>
         <div className="topbar-right">
+          <a className="fc-navlink fc-navlink-2028" href="#/2028">
+            2028 forecast
+          </a>
           <select className="select" value={abbr ?? ""} aria-label="Jump to a state" onChange={(e) => go({ abbr: e.target.value || null })}>
             <option value="">All states (national)</option>
             {stateList.map((s) => (

@@ -55,6 +55,25 @@ jobs:
         continue-on-error: true
         run: npm run data:live
 
+      # Same pattern for the 2028 polls: start from the deployed file so a failed Wikipedia fetch keeps the last
+      # good polls rather than the committed ones.
+      - name: Seed from the deployed 2028 polls file
+        run: |
+          if curl -fsSL --max-time 30 https://election.wes-griffin.com/data/polls-2028.json -o /tmp/polls-2028.json \
+            && node -e 'const f=require("/tmp/polls-2028.json"); if (!Array.isArray(f.matchups) || !f.matchups.length) process.exit(1)'; then
+            mkdir -p public/data
+            cp /tmp/polls-2028.json public/data/polls-2028.json
+            echo "seeded from the deployed file"
+          else
+            echo "no deployed polls file yet; using the committed one"
+          fi
+
+      # Reads Wikipedia's 2028 polling tables (one batch request). Keeps the last good file on failure.
+      - name: Refresh 2028 polls
+        timeout-minutes: 5
+        continue-on-error: true
+        run: npm run data:polls
+
       - run: npm run build
 
       - uses: actions/configure-pages@v5

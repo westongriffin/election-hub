@@ -74,6 +74,17 @@ Sources and their terms (each data source keeps its own license; see [Data notic
 - Senate composition is derived from election winners plus a small table of party switches (Shelby, Campbell, Jeffords, Sinema); appointments between elections are not reflected.
 - No official statewide registration counts exist before 2004; party registration is available only for the states that record it.
 
+## 2028 forecast
+
+`#/2028` (the "2028 forecast" link in the header) is an early, poll-based projection of the 2028 presidential election with an editable electoral map. It reads `public/data/polls-2028.json`, which `npm run data:polls` (`scripts/fetch-polls-2028.mjs`) builds from Wikipedia's 2028 polling tables (CC BY-SA 4.0); the deploy workflow refreshes it with each build.
+
+- **Projection.** Pick a matchup (sorted by how often it has been polled). States start from their 2024 two-party margin, move with the weighted national polling average (uniform swing) and blend in any state polls. 10,000 correlated simulations give win probabilities, an 80% electoral-vote range and Safe/Likely/Lean/Tossup ratings. "2024 result" and "2020 result" start from those maps instead.
+- **Custom scenarios.** Click a state (or a Maine/Nebraska district tile) to cycle model → Democrat → Republican → tossup; hatched states are your picks. National and regional swing sliders, "Blank map", "Reset" and per-row pickers in the projections table all update the electoral-vote bar at once.
+- **Shareable.** The scenario lives in the address, e.g. `#/2028?m=Vance%7CNewsom&s=2&o=PA:R,ME-2:T` (`m` matchup, `b` base, `s` national swing, `rN`/`rM`/`rS`/`rW` regional swings, `o` picks). "Copy link" copies it.
+- **Code.** Model: `src/lib/forecast/` (`model.ts`, `units.ts`, `types.ts`; pure functions, `node scripts/test-forecast.mjs` exercises them). Page: `src/pages/Forecast2028.tsx` and `src/components/forecast/`. Maine and Nebraska district baselines: `src/data/district-results.json`.
+
+These are hypothetical matchups two years out with no nominees; the page says so and is not a prediction.
+
 ## How the numbers are built
 
 See `scripts/build-data.mjs`; the main rules are:
