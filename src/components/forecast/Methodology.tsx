@@ -1,7 +1,13 @@
-import type { PollsFile } from "../../lib/forecast/types";
-import { fmtDate } from "./shared";
+import type { PollsFile, SourceStatus } from "../../lib/forecast/types";
+import { fmtCheckDate } from "./shared";
+
+const CC_BY_SA = "https://creativecommons.org/licenses/by-sa/4.0/";
 
 export function Methodology({ file }: { file: PollsFile }) {
+  const failed = (file.sourceStatus ?? []).filter((st) => st && !st.ok);
+  // Only say data was carried over when some actually was: the script sets kept even when the previous file had none.
+  const hasFec = [...(file.candidates?.D ?? []), ...(file.candidates?.R ?? [])].some((c) => c.fecId != null || c.receipts != null);
+  const carried = (st: SourceStatus) => st.kept && (st.name === "FEC" ? hasFec : st.polls > 0);
   return (
     <div className="card span-12 notes fc-method">
       <h2>How this forecast works</h2>
@@ -12,8 +18,11 @@ export function Methodology({ file }: { file: PollsFile }) {
           scenarios, not as odds.
         </li>
         <li>
-          <strong>Polls.</strong> Every head-to-head and primary poll comes from Wikipedia's polling tables (see sources below), read{" "}
-          {fmtDate(file.generatedAt)}. Margins are two-party margins: (D − R) / (D + R), so undecided and third-party shares drop out.
+          <strong>Polls.</strong> Head-to-head and primary polls come from Wikipedia's polling tables, plus primary polls from VoteHub's polling
+          API and head-to-heads from PollCheck that Wikipedia does not list yet (marked "via" in the poll tables; the nomination cards say how many they include). A poll from another source that
+          matches a Wikipedia poll (same pollster within 3 days, or the same numbers) is dropped, so nothing counts twice. Polls are checked daily
+          at 7 a.m. Central, last checked {fmtCheckDate(file.checkedAt ?? file.generatedAt)}. Margins are two-party margins: (D − R) / (D + R), so
+          undecided and third-party shares drop out.
         </li>
         <li>
           <strong>Weighting.</strong> A poll's weight halves every 120 days after it ends. Larger samples count more (square root of the sample over
@@ -51,20 +60,42 @@ export function Methodology({ file }: { file: PollsFile }) {
       </ul>
       <h3 style={{ marginTop: 12 }}>Sources</h3>
       <ul>
-        {file.sources.map((s) => (
-          <li key={s.url}>
+        {file.sources.map((s, i) => (
+          <li key={`${s.url}|${i}`}>
             <a href={s.url} target="_blank" rel="noopener noreferrer">
               {s.title}
             </a>{" "}
-            (Wikipedia,{" "}
-            <a href="https://creativecommons.org/licenses/by-sa/4.0/" target="_blank" rel="noopener noreferrer">
-              CC BY-SA 4.0
-            </a>
-            )
+            {s.licence ? (
+              <>
+                ({s.name ? `${s.name}, ` : ""}
+                {s.licenceUrl ? (
+                  <a href={s.licenceUrl} target="_blank" rel="noopener noreferrer">
+                    {s.licence}
+                  </a>
+                ) : (
+                  s.licence
+                )}
+                )
+              </>
+            ) : (
+              <>
+                (Wikipedia,{" "}
+                <a href={CC_BY_SA} target="_blank" rel="noopener noreferrer">
+                  CC BY-SA 4.0
+                </a>
+                )
+              </>
+            )}
           </li>
         ))}
         <li>Past results: MIT Election Data + Science Lab presidential returns (as on the rest of this site) and district results compiled from Wikipedia.</li>
       </ul>
+      {failed.map((st) => (
+        <p key={st.name} className="muted small fc-src-note">
+          {st.name} could not be reached at the last check
+          {carried(st) ? `; its ${st.name === "FEC" ? "fundraising figures are" : "polls are"} from the previous check.` : "."}
+        </p>
+      ))}
     </div>
   );
 }

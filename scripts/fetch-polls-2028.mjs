@@ -1,18 +1,37 @@
-// Fetch 2028 presidential polling from Wikipedia and write public/data/polls-2028.json (PollsFile in
-// src/lib/forecast/types.ts), plus the Maine/Nebraska congressional-district results the forecast uses as
-// baselines (src/data/district-results.json).
+// Fetch 2028 presidential polling and write public/data/polls-2028.json (PollsFile in src/lib/forecast/types.ts),
+// plus the Maine/Nebraska congressional-district results the forecast uses as baselines
+// (src/data/district-results.json).
 //
-//   node scripts/fetch-polls-2028.mjs            fetch from Wikipedia (one batch request)
-//   node scripts/fetch-polls-2028.mjs --load DIR read cached wikitext from DIR/<Title_with_underscores>.txt
-//   node scripts/fetch-polls-2028.mjs --save DIR also write the fetched wikitext to DIR
+// Sources, fetched concurrently (helpers in scripts/poll-sources.mjs):
+//   Wikipedia  the primary source: the general-election and nationwide-primary poll tables, the state pages for the
+//              district results, and the candidate sections of the two "2028 ... presidential primaries" articles
+//              (one batch request for every page).
+//   VoteHub    primary polls Wikipedia's tables lack (api.votehub.com, CC BY 4.0).
+//   PollCheck  national head-to-heads Wikipedia's tables lack (pollcheck.com static JSON, CC BY-SA 4.0).
+//   FEC        filing ids and receipts for declared, exploratory and status-unclear candidates (OpenFEC with the
+//              public DEMO_KEY, at most two requests).
+// Outside polls carry via = source name. A poll that duplicates a Wikipedia poll in the same race (same pollster with
+// end dates within 3 days or overlapping field periods, or matching shares with end dates within 3 days) is dropped:
+// Wikipedia wins. Each outside source fails soft: when it errors, returns nothing plausible, yields no usable polls,
+// throws while being read, or its poll count halves, its polls (or FEC ids) are carried over from the previous file
+// and its sourceStatus says ok: false, kept: <whether the previous file had anything to carry>.
+//
+//   node scripts/fetch-polls-2028.mjs            fetch everything
+//   node scripts/fetch-polls-2028.mjs --load DIR read cached wikitext from DIR/<Title_with_underscores>.txt, and the
+//                                                outside sources from DIR/votehub.json, DIR/pollcheck-index.json,
+//                                                DIR/pollcheck-<slug>.json and DIR/fec.json (a missing file counts as
+//                                                a failed source)
+//   node scripts/fetch-polls-2028.mjs --save DIR also write everything fetched to DIR
 //   node scripts/fetch-polls-2028.mjs --force    write the parsed polls even when the partial-failure guard trips
 //
-// Keeps the last good data: when the fetch fails or yields no matchups, the polls file is left unchanged and
-// the script exits 0 with a warning. Against partial failure, each part of the file (general election, D
-// primaries, R primaries) keeps the previous file's data when its poll count (national general-election polls, or
-// that party's primary polls) drops by more than 30%, or when one of its tables logged "table layout not
-// recognised"; --force overrides this. District results are written only when they pass validation; when the
-// state pages are present but the tables do not validate, the script exits 1 with the reason.
+// Keeps the last good data: when the Wikipedia fetch fails or yields no matchups, the polls file is left unchanged
+// and the script exits 0 with a warning. Against partial failure, each Wikipedia part of the file (general election,
+// D primaries, R primaries) keeps the previous file's Wikipedia polls when its poll count (national general-election
+// polls, or that party's primary polls; outside polls are not counted) drops by more than 30%, or when one of its
+// tables logged "table layout not recognised"; --force overrides this. When every Wikipedia part falls back, the file
+// is left unchanged. checkedAt is the time of the last write; generatedAt keeps the previous value when the
+// general-election polls were kept. District results are written only when they pass validation; when the state
+// pages are present but the tables do not validate, the script exits 1 with the reason.
 //
 // District results are raw vote counts from the "By congressional district" tables. If a table ever gives only
 // percentages, D and R are stored as percentages with total 100 (two-party margins come out the same).
@@ -21,6 +40,10 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { wikitextMany, STATE_NAMES } from "./wiki.mjs";
 import { parseTables, grid, headings, headingChain, plainText, expandNamedNotes } from "./wikitable.mjs";
+import * as S from "./poll-sources.mjs";
+import { normalisePollster, NON_CANDIDATE, sortPolls } from "./poll-sources.mjs";
+
+export { normalisePollster };
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), "..");
 const POLLS_OUT = path.join(ROOT, "public/data/polls-2028.json");
@@ -30,6 +53,11 @@ const MAIN = "2028 United States presidential election";
 const PRIMARY = {
   D: "Nationwide opinion polling for the 2028 Democratic Party presidential primaries",
   R: "Nationwide opinion polling for the 2028 Republican Party presidential primaries",
+};
+// Candidate sections (declared, exploratory, status unclear, expressed interest).
+const CANDIDATE_PAGES = {
+  D: "2028 Democratic Party presidential primaries",
+  R: "2028 Republican Party presidential primaries",
 };
 const STATE_PAGES = {
   "2020": { ME: "2020 United States presidential election in Maine", NE: "2020 United States presidential election in Nebraska" },
@@ -130,42 +158,6 @@ function pollsterOf(cell) {
   }
   return { pollster: normalisePollster(cell.text.replace(/\s*\((?:archived|dead link)[^)]*\)\s*/gi, "")), url };
 }
-
-// Pollster names as Wikipedia editors spell them -> the firm's common display form. Whole names first, then
-// single-firm aliases inside a "Firm/Partner" name. Partner suffixes ("/Financial Times", "/The Center Square")
-// stay: they are distinct sponsored polls.
-const POLLSTER_ALIASES = {
-  "UMass/YouGov": "UMass Lowell/YouGov",
-  "Economist/YouGov": "The Economist/YouGov",
-  "YouGov/Economist": "The Economist/YouGov",
-  "YouGov/Yahoo": "Yahoo/YouGov",
-  "YouGov/BGSU": "BGSU/YouGov",
-  "Bowling Green State University/YouGov": "BGSU/YouGov",
-  "JL Partners/Daily Mail": "Daily Mail/J.L. Partners",
-  "Noble Predictive Insights/The Center Square": "The Center Square/Noble Predictive Insights",
-  "Harvard Harris": "Harvard CAPS/Harris",
-};
-const FIRM_ALIASES = {
-  "Focal Data": "Focaldata",
-  "Noble Predictive Insight": "Noble Predictive Insights",
-  "Rainey Center": "The Rainey Center",
-  Zogby: "Zogby Analytics",
-  "Atlas Intel": "AtlasIntel",
-  "McLauglin & Associates": "McLaughlin & Associates",
-  "JL Partners": "J.L. Partners",
-  Leger360: "Leger",
-};
-
-export function normalisePollster(name) {
-  const t = name.replace(/\s+/g, " ").replace(/\s*\/\s*/g, "/").trim();
-  if (POLLSTER_ALIASES[t]) return POLLSTER_ALIASES[t];
-  return t
-    .split("/")
-    .map((part) => FIRM_ALIASES[part] ?? part)
-    .join("/");
-}
-
-const NON_CANDIDATE = /^(undecided|other|others|someone else|none|no one|wouldn'?t vote|would not vote|not sure|don'?t know|lead|margin|refused|no opinion|neither)/i;
 
 // ---------------------------------------------------------------------------
 // General election
@@ -280,10 +272,6 @@ function parseGeneralTable(table, title, geo, context) {
     polls.push({ id: `${pollster}|${dates.end}|${key}|${geo}`, pollster, url, start: dates.start, end: dates.end, sample, population, results, undecided });
   }
   return { key, candidates, polls, dividers };
-}
-
-function sortPolls(polls) {
-  return polls.sort((a, b) => (a.end === b.end ? (a.start === b.start ? 0 : a.start < b.start ? 1 : -1) : a.end < b.end ? 1 : -1));
 }
 
 /** Drop rows Wikipedia lists twice (same pollster, dates, sample, population and numbers). */
@@ -576,11 +564,69 @@ async function loadPages(titles) {
   return m;
 }
 
+function readCached(file) {
+  const dir = argValue("--load");
+  const f = path.join(dir, file);
+  if (!fs.existsSync(f)) throw new Error(`${file} is not in ${dir}`);
+  return JSON.parse(fs.readFileSync(f, "utf8"));
+}
+
+function saveCached(file, value) {
+  const dir = argValue("--save");
+  if (!dir || argValue("--load")) return;
+  fs.mkdirSync(dir, { recursive: true });
+  fs.writeFileSync(path.join(dir, file), JSON.stringify(value));
+}
+
+async function loadVoteHub() {
+  if (argValue("--load")) return readCached("votehub.json");
+  const v = await S.fetchVoteHub();
+  saveCached("votehub.json", v);
+  return v;
+}
+
+async function loadPollCheck() {
+  if (argValue("--load")) {
+    const index = readCached("pollcheck-index.json");
+    const pairs = new Map();
+    const failed = [];
+    for (const p of index?.pairings ?? []) {
+      try {
+        pairs.set(p.slug, readCached(`pollcheck-${p.slug}.json`));
+      } catch {
+        failed.push(p.slug);
+      }
+    }
+    return { index, pairs, failed };
+  }
+  const r = await S.fetchPollCheck();
+  saveCached("pollcheck-index.json", r.index);
+  for (const [slug, v] of r.pairs) saveCached(`pollcheck-${slug}.json`, v);
+  return r;
+}
+
+async function loadFecTotals() {
+  if (argValue("--load")) {
+    const j = readCached("fec.json");
+    if (!Array.isArray(j?.totals)) throw new Error("fec.json has no totals");
+    return j.totals;
+  }
+  return S.fetchFecTotals();
+}
+
+async function loadFecSearch(names) {
+  if (argValue("--load")) return readCached("fec.json").search ?? [];
+  return S.fetchFecSearch(names);
+}
+
 function keepExisting(reason) {
   console.warn(`WARNING: ${reason}; keeping the existing ${path.relative(ROOT, POLLS_OUT)}${fs.existsSync(POLLS_OUT) ? "" : " (none exists yet)"}`);
 }
 
 const nationalCount = (matchups) => (matchups ?? []).reduce((s, m) => s + m.national.length, 0);
+const stateCount = (matchups) => (matchups ?? []).reduce((s, m) => s + Object.values(m.states).reduce((t, l) => t + l.length, 0), 0);
+const viaCount = (list, via) => list.filter((p) => p.via === via).length;
+const allGeneral = (matchups) => matchups.flatMap((m) => [...m.national, ...Object.values(m.states).flat()]);
 
 /** Reason to distrust a freshly parsed part against the previous file's count, or null. */
 function partProblem(part, count, prevCount) {
@@ -603,15 +649,20 @@ function logPollsters(file) {
   for (const [name, n] of names) console.log(`  ${String(n).padStart(4)}  ${name}`);
 }
 
-function writePolls(pages) {
+async function writePolls(pages, ext) {
   const force = process.argv.includes("--force");
   let previous = null;
   try {
     previous = JSON.parse(fs.readFileSync(POLLS_OUT, "utf8"));
   } catch {}
   const rel = path.relative(ROOT, POLLS_OUT);
+  // The partial-failure guards compare Wikipedia's polls only, so an outside source can neither trip nor mask them.
+  const prevWp = previous && {
+    matchups: S.wikipediaOnly(previous.matchups),
+    primaries: { D: (previous.primaries?.D ?? []).filter((p) => !p.via), R: (previous.primaries?.R ?? []).filter((p) => !p.via) },
+  };
 
-  // General election.
+  // General election (Wikipedia).
   let matchups = null;
   let dividers = 0;
   const mainText = pages.get(MAIN);
@@ -627,11 +678,11 @@ function writePolls(pages) {
     }
   }
   const kept = { general: false, D: false, R: false };
-  const prevNational = nationalCount(previous?.matchups);
-  if (matchups && previous?.matchups?.length) {
+  const prevNational = nationalCount(prevWp?.matchups);
+  if (matchups && prevWp?.matchups?.length) {
     let problem = partProblem("general", nationalCount(matchups), prevNational);
     if (!problem) {
-      for (const pm of previous.matchups) {
+      for (const pm of prevWp.matchups) {
         if (pm.national.length < 3) continue;
         const now = matchups.find((m) => m.key === pm.key)?.national.length ?? 0;
         if (now < pm.national.length * (1 - MAX_DROP)) {
@@ -646,17 +697,17 @@ function writePolls(pages) {
     } else if (problem) console.warn(`WARNING: general election: ${problem}; writing anyway (--force)`);
   }
   if (!matchups) {
-    if (!previous?.matchups?.length) {
+    if (!prevWp?.matchups?.length) {
       keepExisting("no general-election matchups to write");
       return;
     }
-    matchups = previous.matchups;
+    matchups = prevWp.matchups;
     kept.general = true;
   }
 
-  // Primaries.
+  // Primaries (Wikipedia).
   const primaries = { D: [], R: [] };
-  const prevPrimary = { D: previous?.primaries?.D?.length ?? 0, R: previous?.primaries?.R?.length ?? 0 };
+  const prevPrimary = { D: prevWp?.primaries.D.length ?? 0, R: prevWp?.primaries.R.length ?? 0 };
   const dropped = { D: 0, R: 0 };
   for (const party of ["D", "R"]) {
     const t = pages.get(PRIMARY[party]);
@@ -673,56 +724,105 @@ function writePolls(pages) {
     } else console.warn(`WARNING: "${PRIMARY[party]}" was not returned`);
     if (polls) primaries[party] = polls;
     else if (prevPrimary[party]) {
-      primaries[party] = previous.primaries[party];
+      primaries[party] = prevWp.primaries[party];
       kept[party] = true;
     }
   }
 
   if (kept.general && kept.D && kept.R) {
-    keepExisting("every part fell back to the previous data");
+    keepExisting("every Wikipedia part fell back to the previous data");
     return;
   }
-  const file = {
-    // "Polls read" on the page refers to the general-election polls: keep the old time when those were kept.
-    generatedAt: kept.general && previous?.generatedAt ? previous.generatedAt : new Date().toISOString(),
-    sources: [MAIN, PRIMARY.D, PRIMARY.R].map((title) => ({ title, url: wikiUrl(title) })),
+  const wpCounts = { national: nationalCount(matchups), states: stateCount(matchups), D: primaries.D.length, R: primaries.R.length };
+
+  // Outside sources (VoteHub, PollCheck, candidate sections, FEC), each failing soft; see S.applyOutsideSources.
+  const cutoff = new Date(Date.parse(todayIso) - PRIMARY_KEEP_DAYS * DAY).toISOString().slice(0, 10);
+  const out = await S.applyOutsideSources({
     matchups,
     primaries,
+    previous,
+    ext,
+    candidatePages: { D: pages.get(CANDIDATE_PAGES.D), R: pages.get(CANDIDATE_PAGES.R) },
+    loadFecSearch,
+    cutoff,
+    cap: PRIMARY_CAP,
+    force,
+  });
+  if (out.fecRaw) saveCached("fec.json", out.fecRaw);
+  matchups = out.matchups;
+  Object.assign(primaries, out.primaries);
+  const { candidates, candKept } = out;
+  const status = [...out.status];
+  const vhStats = out.stats.votehub;
+  const pcStats = out.stats.pollcheck;
+
+  const wpNote = [kept.general && "general-election polls", kept.D && "D primary polls", kept.R && "R primary polls", ...candKept.map((p) => `${p} candidates`)].filter(Boolean);
+  const wpPolls = allGeneral(matchups).filter((p) => !p.via).length + primaries.D.filter((p) => !p.via).length + primaries.R.filter((p) => !p.via).length;
+  status.unshift({ name: "Wikipedia", ok: !wpNote.length, polls: wpPolls, kept: wpNote.length > 0, ...(wpNote.length ? { note: `kept from the previous file: ${wpNote.join(", ")}` } : {}) });
+
+  const now = new Date().toISOString();
+  const file = {
+    // "Polls read" on the page refers to the general-election polls: keep the old time when those were kept.
+    generatedAt: kept.general && previous?.generatedAt ? previous.generatedAt : now,
+    checkedAt: now,
+    sources: [
+      ...[MAIN, PRIMARY.D, PRIMARY.R, CANDIDATE_PAGES.D, CANDIDATE_PAGES.R].map((title) => ({ name: "Wikipedia", title, url: wikiUrl(title), ...S.CC_BY_SA })),
+      ...S.EXTERNAL_SOURCES,
+    ],
+    matchups,
+    primaries,
+    sourceStatus: status,
+    candidates,
   };
   fs.mkdirSync(path.dirname(POLLS_OUT), { recursive: true });
   fs.writeFileSync(POLLS_OUT, JSON.stringify(file, null, 1) + "\n");
 
   const prevNote = (was, now) => (previous ? ` (previous ${was}${was === now ? "" : `, ${now - was >= 0 ? "+" : ""}${now - was}`})` : "");
-  console.log(`wrote ${rel}: ${matchups.length} matchups${kept.general ? " (kept previous)" : ` (${dividers} divider rows skipped)`}`);
-  console.log(`  national general-election polls: ${nationalCount(matchups)}${prevNote(prevNational, nationalCount(matchups))}`);
+  console.log(`wrote ${rel}: ${matchups.length} matchups${kept.general ? " (Wikipedia's kept from the previous file)" : ` (${dividers} divider rows skipped)`}`);
+  console.log(`  Wikipedia national general-election polls: ${wpCounts.national}${prevNote(prevNational, wpCounts.national)}; state polls: ${wpCounts.states}`);
   for (const m of matchups) {
     const st = Object.entries(m.states).map(([c, p]) => `${c} ${p.length}`).join(", ");
-    console.log(`  ${m.key.padEnd(28)} national ${String(m.national.length).padStart(3)}${st ? `  states: ${st}` : ""}`);
+    const extra = m.national.filter((p) => p.via).length;
+    const isNew = pcStats.newMatchups.includes(m) ? "  NEW" : "";
+    console.log(`  ${m.key.padEnd(28)} national ${String(m.national.length).padStart(3)}${extra ? ` (${extra} via PollCheck)` : ""}${st ? `  states: ${st}` : ""}${isNew}`);
   }
   for (const party of ["D", "R"]) {
     const list = primaries[party];
     const top = topCandidates(list).map((c) => `${c.name} ${c.pct.toFixed(1)}`).join(", ");
-    const how = kept[party] ? "kept previous" : `${dropped[party]} rowspan variant rows dropped`;
-    console.log(`  ${party} primary polls: ${list.length}${prevNote(prevPrimary[party], list.length)}; ${how}${list[0] ? `; newest ${list[0].end}` : ""}; top: ${top}`);
+    const how = kept[party] ? "Wikipedia's kept from the previous file" : `${dropped[party]} rowspan variant rows dropped`;
+    console.log(`  ${party} primary polls: ${list.length} (Wikipedia ${wpCounts[party]}${prevNote(prevPrimary[party], wpCounts[party])}, VoteHub ${viaCount(list, "VoteHub")}); ${how}${list[0] ? `; newest ${list[0].end}` : ""}; top: ${top}`);
+  }
+  console.log("sources:");
+  for (const s of status) console.log(`  ${s.name.padEnd(10)} ${s.ok ? "ok    " : "FAILED"} polls ${String(s.polls).padStart(4)}${s.kept ? " (kept)" : ""}${s.note ? `  ${s.note}` : ""}`);
+  console.log(`  VoteHub: D offered ${vhStats.D.offered}, added ${vhStats.D.added}, duplicates of Wikipedia ${vhStats.D.dupes}; R offered ${vhStats.R.offered}, added ${vhStats.R.added}, duplicates ${vhStats.R.dupes}`);
+  console.log(`  PollCheck: offered ${pcStats.offered}, added ${pcStats.added}, duplicates of Wikipedia ${pcStats.dupes}; new matchups: ${pcStats.newMatchups.map((m) => m.key).join(", ") || "none"}`);
+  for (const party of ["D", "R"]) {
+    const list = candidates[party].map((c) => `${c.name} (${c.status}${c.announced ? ` ${c.announced}` : ""}${c.fecId ? `, FEC ${c.fecId} $${c.receipts ?? "?"}` : ""})`);
+    console.log(`  ${party} candidates: ${list.length}${candKept.includes(party) ? " (kept)" : ""}: ${list.join("; ")}`);
   }
   logPollsters(file);
 }
 
 async function main() {
   const stateTitles = Object.values(STATE_PAGES).flatMap((x) => Object.values(x));
-  const titles = [MAIN, PRIMARY.D, PRIMARY.R, ...stateTitles];
-  let pages;
-  try {
-    pages = await loadPages(titles);
-  } catch (e) {
-    keepExisting(`fetch failed (${e.message})`);
+  const titles = [MAIN, PRIMARY.D, PRIMARY.R, CANDIDATE_PAGES.D, CANDIDATE_PAGES.R, ...stateTitles];
+  const [pagesR, votehub, pollcheck, fecTotals] = await Promise.allSettled([loadPages(titles), loadVoteHub(), loadPollCheck(), loadFecTotals()]);
+  if (pagesR.status === "rejected") {
+    keepExisting(`fetch failed (${pagesR.reason?.message ?? pagesR.reason})`);
     return 0;
   }
+  const pages = pagesR.value;
 
   let exitCode = 0;
 
-  // General election + primaries -> polls file.
-  writePolls(pages);
+  // General election + primaries + candidates -> polls file. An unexpected error leaves the polls file unchanged
+  // but still lets the district results be written.
+  try {
+    await writePolls(pages, { votehub, pollcheck, fecTotals });
+  } catch (e) {
+    console.error(`ERROR: polls file not written: ${e?.stack ?? e}`);
+    exitCode = 1;
+  }
 
   // District results.
   try {
@@ -747,4 +847,5 @@ async function main() {
   return exitCode;
 }
 
-process.exitCode = await main();
+// Run only as a script, so the parsers can be imported without fetching anything.
+if (import.meta.main) process.exitCode = await main();

@@ -1575,13 +1575,77 @@ tr.clickable:focus-visible {
     display: none;
   }
 }
+/* Polls from sources other than Wikipedia ("via VoteHub", "via PollCheck") */
+.fc-via {
+  display: inline-block;
+  white-space: nowrap;
+  font-size: 11.5px;
+  font-weight: 400;
+  color: var(--muted);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 0 6px;
+  line-height: 1.5;
+  vertical-align: 1px;
+}
+@media (max-width: 520px) {
+  .fc-polls td:first-child {
+    min-width: 112px;
+  }
+}
+
+/* Candidates card */
+.fc-cands-grid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 12px 24px;
+}
+@media (max-width: 640px) {
+  .fc-cands-grid {
+    grid-template-columns: 1fr;
+  }
+}
+.fc-cands-col {
+  min-width: 0;
+}
+.fc-cands-party {
+  margin: 0 0 6px;
+  padding-left: 8px;
+  color: var(--ink);
+  border-left: 3px solid var(--O);
+}
+.fc-cands-D {
+  border-left-color: var(--D);
+}
+.fc-cands-R {
+  border-left-color: var(--R);
+}
+.fc-cands-group h4 {
+  margin: 10px 0 4px;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.fc-cands-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 6px;
+  font-size: 13.5px;
+}
+.fc-cands-interest {
+  margin-top: 10px;
+  color: var(--ink-2);
+}
+.fc-src-note {
+  margin-top: 6px;
+}
 /* ==== end 2028 forecast ==== */
 
-/* Integrator: on wide screens the map card keeps its own height and stays in view while the taller scenario panel scrolls. */
+/* The map card keeps its own height next to the taller scenario panel (it scrolls with the page). */
 @media (min-width: 880px) {
   .fc-grid > .fc-map-card {
     align-self: start;
-    position: sticky;
-    top: 12px;
   }
 }

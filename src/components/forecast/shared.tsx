@@ -99,6 +99,24 @@ export function fmtDate(iso: string): string {
   return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: iso.length === 10 ? "UTC" : undefined });
 }
 
+/** "Dec 4, 7:06 a.m. CST": a refresh timestamp in Central time, the zone the daily check is scheduled in. */
+export function fmtCheck(iso: string): string {
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d
+    .toLocaleString("en-US", { timeZone: "America/Chicago", month: "short", day: "numeric", hour: "numeric", minute: "2-digit", timeZoneName: "short" })
+    .replace(" AM", " a.m.")
+    .replace(" PM", " p.m.");
+}
+
+/** "Dec 4, 2026": the Central-time date of a refresh timestamp (date-only strings are shown as is). */
+export function fmtCheckDate(iso: string): string {
+  if (iso.length === 10) return fmtDate(iso);
+  const d = new Date(iso);
+  if (Number.isNaN(d.getTime())) return iso;
+  return d.toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric", timeZone: "America/Chicago" });
+}
+
 /** "Nov 20–23, 2026", "Oct 30 – Nov 2, 2026" or "Dec 3, 2026". */
 export function fmtRange(start: string, end: string): string {
   const a = utc(start);

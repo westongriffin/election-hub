@@ -1,17 +1,62 @@
 {
- "generatedAt": "2026-12-03T20:19:53.164Z",
+ "generatedAt": "2026-12-04T00:59:17.024Z",
+ "checkedAt": "2026-12-04T00:59:17.024Z",
  "sources": [
   {
+   "name": "Wikipedia",
    "title": "2028 United States presidential election",
-   "url": "https://en.wikipedia.org/wiki/2028_United_States_presidential_election"
+   "url": "https://en.wikipedia.org/wiki/2028_United_States_presidential_election",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   {
+   "name": "Wikipedia",
    "title": "Nationwide opinion polling for the 2028 Democratic Party presidential primaries",
-   "url": "https://en.wikipedia.org/wiki/Nationwide_opinion_polling_for_the_2028_Democratic_Party_presidential_primaries"
+   "url": "https://en.wikipedia.org/wiki/Nationwide_opinion_polling_for_the_2028_Democratic_Party_presidential_primaries",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
   },
   {
+   "name": "Wikipedia",
    "title": "Nationwide opinion polling for the 2028 Republican Party presidential primaries",
-   "url": "https://en.wikipedia.org/wiki/Nationwide_opinion_polling_for_the_2028_Republican_Party_presidential_primaries"
+   "url": "https://en.wikipedia.org/wiki/Nationwide_opinion_polling_for_the_2028_Republican_Party_presidential_primaries",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "name": "Wikipedia",
+   "title": "2028 Democratic Party presidential primaries",
+   "url": "https://en.wikipedia.org/wiki/2028_Democratic_Party_presidential_primaries",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "name": "Wikipedia",
+   "title": "2028 Republican Party presidential primaries",
+   "url": "https://en.wikipedia.org/wiki/2028_Republican_Party_presidential_primaries",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "name": "VoteHub",
+   "title": "VoteHub polling API: 2028 presidential primary polls (changes made: candidate and pollster names normalised, shares rounded to 0.1, one variant kept per poll, implausible end dates corrected, duplicates of Wikipedia polls removed)",
+   "url": "https://votehub.com/polls/api/",
+   "licence": "CC BY 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
+  },
+  {
+   "name": "PollCheck",
+   "title": "PollCheck: 2028 presidential election polls, derived from Wikipedia (changes made: candidate and pollster names normalised, shares rounded to 0.1, rows without a source and duplicates of Wikipedia polls removed)",
+   "url": "https://www.pollcheck.com/president-2028/",
+   "licence": "CC BY-SA 4.0",
+   "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"
+  },
+  {
+   "name": "FEC",
+   "title": "Federal Election Commission (OpenFEC): 2028 presidential candidates",
+   "url": "https://www.fec.gov/data/candidates/president/?election_year=2028",
+   "licence": "Public domain",
+   "licenceUrl": null
   }
  ],
  "matchups": [
@@ -31,6 +76,29 @@
     }
    ],
    "national": [
+    {
+     "id": "On Point Polling|2026-11-16|Vance|Harris|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "JD Vance",
+       "party": "R",
+       "pct": 40
+      },
+      {
+       "name": "Kamala Harris",
+       "party": "D",
+       "pct": 50
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
     {
      "id": "Emerson College|2026-08-17|Vance|Harris|US",
      "pollster": "Emerson College",
@@ -226,6 +294,29 @@
     }
    ],
    "national": [
+    {
+     "id": "On Point Polling|2026-11-16|Vance|Newsom|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "JD Vance",
+       "party": "R",
+       "pct": 38
+      },
+      {
+       "name": "Gavin Newsom",
+       "party": "D",
+       "pct": 51
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
     {
      "id": "The Bulwark/Pablo Torre Finds Out/YouGov|2026-10-14|Vance|Newsom|US",
      "pollster": "The Bulwark/Pablo Torre Finds Out/YouGov",
@@ -791,6 +882,29 @@
    ],
    "national": [
     {
+     "id": "On Point Polling|2026-11-16|Vance|Ocasio-Cortez|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "JD Vance",
+       "party": "R",
+       "pct": 40
+      },
+      {
+       "name": "Alexandria Ocasio-Cortez",
+       "party": "D",
+       "pct": 49
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
+    {
      "id": "McLaughlin & Associates|2026-11-05|Vance|Ocasio-Cortez|US",
      "pollster": "McLaughlin & Associates",
      "url": "https://mclaughlinonline.com/2026/11/06/national-2026-post-election-results/",
@@ -1277,6 +1391,29 @@
    ],
    "national": [
     {
+     "id": "On Point Polling|2026-11-16|Vance|Buttigieg|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "JD Vance",
+       "party": "R",
+       "pct": 39
+      },
+      {
+       "name": "Pete Buttigieg",
+       "party": "D",
+       "pct": 51
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
+    {
      "id": "The Bulwark/Pablo Torre Finds Out/YouGov|2026-10-14|Vance|Buttigieg|US",
      "pollster": "The Bulwark/Pablo Torre Finds Out/YouGov",
      "url": "https://d3nkl3psvxxpe9.cloudfront.net/documents/The_Bulwark_x_Pablo_Torre_Finds_Out_poll_results.pdf",
@@ -1486,6 +1623,29 @@
    ],
    "national": [
     {
+     "id": "On Point Polling|2026-11-16|Vance|Ossoff|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "JD Vance",
+       "party": "R",
+       "pct": 37
+      },
+      {
+       "name": "Jon Ossoff",
+       "party": "D",
+       "pct": 50
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
+    {
      "id": "Emerson College|2026-08-17|Vance|Ossoff|US",
      "pollster": "Emerson College",
      "url": "https://emersoncollegepolling.com/august-2026-national-poll/",
@@ -1670,6 +1830,29 @@
    ],
    "national": [
     {
+     "id": "On Point Polling|2026-11-16|Rubio|Harris|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Marco Rubio",
+       "party": "R",
+       "pct": 42
+      },
+      {
+       "name": "Kamala Harris",
+       "party": "D",
+       "pct": 49
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
+    {
      "id": "Emerson College|2026-08-17|Rubio|Harris|US",
      "pollster": "Emerson College",
      "url": "https://emersoncollegepolling.com/august-2026-national-poll/",
@@ -1754,6 +1937,29 @@
     }
    ],
    "national": [
+    {
+     "id": "On Point Polling|2026-11-16|Rubio|Newsom|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Marco Rubio",
+       "party": "R",
+       "pct": 41
+      },
+      {
+       "name": "Gavin Newsom",
+       "party": "D",
+       "pct": 49
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
     {
      "id": "UMass Lowell/YouGov|2026-10-04|Rubio|Newsom|US",
      "pollster": "UMass Lowell/YouGov",
@@ -1884,6 +2090,29 @@
    ],
    "national": [
     {
+     "id": "On Point Polling|2026-11-16|Rubio|Ocasio-Cortez|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Marco Rubio",
+       "party": "R",
+       "pct": 41
+      },
+      {
+       "name": "Alexandria Ocasio-Cortez",
+       "party": "D",
+       "pct": 46
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
+    {
      "id": "McLaughlin & Associates|2026-11-05|Rubio|Ocasio-Cortez|US",
      "pollster": "McLaughlin & Associates",
      "url": "https://mclaughlinonline.com/2026/11/06/national-2026-post-election-results/",
@@ -1991,6 +2220,29 @@
    ],
    "national": [
     {
+     "id": "On Point Polling|2026-11-16|Rubio|Ossoff|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Marco Rubio",
+       "party": "R",
+       "pct": 38
+      },
+      {
+       "name": "Jon Ossoff",
+       "party": "D",
+       "pct": 47
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    },
+    {
      "id": "Emerson College|2026-08-17|Rubio|Ossoff|US",
      "pollster": "Emerson College",
      "url": "https://emersoncollegepolling.com/august-2026-national-poll/",
@@ -2052,6 +2304,258 @@
       }
      ],
      "undecided": 27
+    }
+   ],
+   "states": {}
+  },
+  {
+   "key": "DeSantis|Buttigieg",
+   "label": "Ron DeSantis vs. Pete Buttigieg",
+   "candidates": [
+    {
+     "name": "Ron DeSantis",
+     "short": "DeSantis",
+     "party": "R"
+    },
+    {
+     "name": "Pete Buttigieg",
+     "short": "Buttigieg",
+     "party": "D"
+    }
+   ],
+   "national": [
+    {
+     "id": "On Point Polling|2026-11-16|DeSantis|Buttigieg|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Ron DeSantis",
+       "party": "R",
+       "pct": 38
+      },
+      {
+       "name": "Pete Buttigieg",
+       "party": "D",
+       "pct": 50
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    }
+   ],
+   "states": {}
+  },
+  {
+   "key": "DeSantis|Harris",
+   "label": "Ron DeSantis vs. Kamala Harris",
+   "candidates": [
+    {
+     "name": "Ron DeSantis",
+     "short": "DeSantis",
+     "party": "R"
+    },
+    {
+     "name": "Kamala Harris",
+     "short": "Harris",
+     "party": "D"
+    }
+   ],
+   "national": [
+    {
+     "id": "On Point Polling|2026-11-16|DeSantis|Harris|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Ron DeSantis",
+       "party": "R",
+       "pct": 40
+      },
+      {
+       "name": "Kamala Harris",
+       "party": "D",
+       "pct": 48
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    }
+   ],
+   "states": {}
+  },
+  {
+   "key": "DeSantis|Newsom",
+   "label": "Ron DeSantis vs. Gavin Newsom",
+   "candidates": [
+    {
+     "name": "Ron DeSantis",
+     "short": "DeSantis",
+     "party": "R"
+    },
+    {
+     "name": "Gavin Newsom",
+     "short": "Newsom",
+     "party": "D"
+    }
+   ],
+   "national": [
+    {
+     "id": "On Point Polling|2026-11-16|DeSantis|Newsom|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Ron DeSantis",
+       "party": "R",
+       "pct": 41
+      },
+      {
+       "name": "Gavin Newsom",
+       "party": "D",
+       "pct": 48
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    }
+   ],
+   "states": {}
+  },
+  {
+   "key": "DeSantis|Ocasio-Cortez",
+   "label": "Ron DeSantis vs. Alexandria Ocasio-Cortez",
+   "candidates": [
+    {
+     "name": "Ron DeSantis",
+     "short": "DeSantis",
+     "party": "R"
+    },
+    {
+     "name": "Alexandria Ocasio-Cortez",
+     "short": "Ocasio-Cortez",
+     "party": "D"
+    }
+   ],
+   "national": [
+    {
+     "id": "On Point Polling|2026-11-16|DeSantis|Ocasio-Cortez|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Ron DeSantis",
+       "party": "R",
+       "pct": 39
+      },
+      {
+       "name": "Alexandria Ocasio-Cortez",
+       "party": "D",
+       "pct": 47
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    }
+   ],
+   "states": {}
+  },
+  {
+   "key": "DeSantis|Ossoff",
+   "label": "Ron DeSantis vs. Jon Ossoff",
+   "candidates": [
+    {
+     "name": "Ron DeSantis",
+     "short": "DeSantis",
+     "party": "R"
+    },
+    {
+     "name": "Jon Ossoff",
+     "short": "Ossoff",
+     "party": "D"
+    }
+   ],
+   "national": [
+    {
+     "id": "On Point Polling|2026-11-16|DeSantis|Ossoff|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Ron DeSantis",
+       "party": "R",
+       "pct": 38
+      },
+      {
+       "name": "Jon Ossoff",
+       "party": "D",
+       "pct": 48
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
+    }
+   ],
+   "states": {}
+  },
+  {
+   "key": "Rubio|Buttigieg",
+   "label": "Marco Rubio vs. Pete Buttigieg",
+   "candidates": [
+    {
+     "name": "Marco Rubio",
+     "short": "Rubio",
+     "party": "R"
+    },
+    {
+     "name": "Pete Buttigieg",
+     "short": "Buttigieg",
+     "party": "D"
+    }
+   ],
+   "national": [
+    {
+     "id": "On Point Polling|2026-11-16|Rubio|Buttigieg|US",
+     "pollster": "On Point Polling",
+     "url": "https://x.com/PollTracker2024/status/2122749293652029909",
+     "start": "2026-11-16",
+     "end": "2026-11-16",
+     "sample": null,
+     "population": null,
+     "results": [
+      {
+       "name": "Marco Rubio",
+       "party": "R",
+       "pct": 40
+      },
+      {
+       "name": "Pete Buttigieg",
+       "party": "D",
+       "pct": 49
+      }
+     ],
+     "undecided": null,
+     "via": "PollCheck"
     }
    ],
    "states": {}
@@ -4240,6 +4744,57 @@
     ]
    },
    {
+    "pollster": "Big Data Poll",
+    "url": "https://www.bigdatapoll.com/blog/democrats-expand-lead-in-may-as-voters-sour-further-on-the-iran-war",
+    "start": "2026-05-24",
+    "end": "2026-05-27",
+    "sample": 1378,
+    "population": "LV",
+    "results": [
+     {
+      "name": "Kamala Harris",
+      "pct": 28
+     },
+     {
+      "name": "Gavin Newsom",
+      "pct": 17
+     },
+     {
+      "name": "Pete Buttigieg",
+      "pct": 11
+     },
+     {
+      "name": "Alexandria Ocasio-Cortez",
+      "pct": 9
+     },
+     {
+      "name": "Mark Kelly",
+      "pct": 6
+     },
+     {
+      "name": "Josh Shapiro",
+      "pct": 6
+     },
+     {
+      "name": "Andy Beshear",
+      "pct": 3
+     },
+     {
+      "name": "Jon Ossoff",
+      "pct": 2
+     },
+     {
+      "name": "Gretchen Whitmer",
+      "pct": 2
+     },
+     {
+      "name": "Stephen A. Smith",
+      "pct": 2
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
     "pollster": "Emerson College",
     "url": "https://emersoncollegepolling.com/may-2026-national-poll/",
     "start": "2026-05-24",
@@ -4410,6 +4965,49 @@
       "pct": 6
      }
     ]
+   },
+   {
+    "pollster": "Lord Ashcroft Polls",
+    "url": "https://lordashcroftpolls.com/2026/06/marking-250-years-of-independence-should-be-joyous-but-for-many-the-american-dream-is-well-and-truly-over/",
+    "start": "2026-04-28",
+    "end": "2026-05-17",
+    "sample": 4203,
+    "population": "A",
+    "results": [
+     {
+      "name": "Kamala Harris",
+      "pct": 33
+     },
+     {
+      "name": "Gavin Newsom",
+      "pct": 17
+     },
+     {
+      "name": "Josh Shapiro",
+      "pct": 5
+     },
+     {
+      "name": "Pete Buttigieg",
+      "pct": 9
+     },
+     {
+      "name": "Andy Beshear",
+      "pct": 3
+     },
+     {
+      "name": "Cory Booker",
+      "pct": 4
+     },
+     {
+      "name": "Mark Kelly",
+      "pct": 6
+     },
+     {
+      "name": "Alexandria Ocasio-Cortez",
+      "pct": 9
+     }
+    ],
+    "via": "VoteHub"
    },
    {
     "pollster": "Lake Research Partners",
@@ -5038,6 +5636,61 @@
     ]
    },
    {
+    "pollster": "The Public Sentiment Institute",
+    "url": "https://docs.google.com/spreadsheets/d/1m40rnoHyDTHRmVYF9mYbAjKrriNucbiqzlIO_4nAq_w/edit?gid=1327702577#gid=1327702577",
+    "start": "2026-02-28",
+    "end": "2026-02-28",
+    "sample": 124,
+    "population": "LV",
+    "results": [
+     {
+      "name": "Gavin Newsom",
+      "pct": 29
+     },
+     {
+      "name": "Kamala Harris",
+      "pct": 15
+     },
+     {
+      "name": "Pete Buttigieg",
+      "pct": 9
+     },
+     {
+      "name": "Stephen A. Smith",
+      "pct": 9
+     },
+     {
+      "name": "Josh Shapiro",
+      "pct": 7
+     },
+     {
+      "name": "Alexandria Ocasio-Cortez",
+      "pct": 6
+     },
+     {
+      "name": "Cory Booker",
+      "pct": 5
+     },
+     {
+      "name": "JB Pritzker",
+      "pct": 4
+     },
+     {
+      "name": "Bernie Sanders",
+      "pct": 2
+     },
+     {
+      "name": "Wes Moore",
+      "pct": 1
+     },
+     {
+      "name": "Rahm Emanuel",
+      "pct": 0
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
     "pollster": "Daily Mail/J.L. Partners",
     "url": "https://www.dailymail.com/news/us-politics/article-15615241/gavin-newsom-democrats-2028-polling.html",
     "start": "2026-02-25",
@@ -5384,6 +6037,45 @@
       "pct": 7
      }
     ]
+   },
+   {
+    "pollster": "Rasmussen Reports",
+    "url": "https://www.rasmussenreports.com/public_content/politics/trump_administration_second_term/kamala_harris_still_leads_2028_field_for_democrats",
+    "start": "2026-01-25",
+    "end": "2026-02-04",
+    "sample": 1155,
+    "population": "LV",
+    "results": [
+     {
+      "name": "Kamala Harris",
+      "pct": 34
+     },
+     {
+      "name": "Gavin Newsom",
+      "pct": 20
+     },
+     {
+      "name": "Josh Shapiro",
+      "pct": 10
+     },
+     {
+      "name": "Pete Buttigieg",
+      "pct": 10
+     },
+     {
+      "name": "Alexandria Ocasio-Cortez",
+      "pct": 7
+     },
+     {
+      "name": "Cory Booker",
+      "pct": 6
+     },
+     {
+      "name": "Wes Moore",
+      "pct": 3
+     }
+    ],
+    "via": "VoteHub"
    },
    {
     "pollster": "Harvard CAPS/Harris",
@@ -6822,6 +7514,77 @@
     ]
    },
    {
+    "pollster": "YouGov/The Times",
+    "url": "https://d3nkl3psvxxpe9.cloudfront.net/documents/uspolitics_20250718.pdf",
+    "start": "2025-07-18",
+    "end": "2025-07-21",
+    "sample": 622,
+    "population": "RV",
+    "results": [
+     {
+      "name": "Kamala Harris",
+      "pct": 21
+     },
+     {
+      "name": "Pete Buttigieg",
+      "pct": 14
+     },
+     {
+      "name": "Cory Booker",
+      "pct": 4
+     },
+     {
+      "name": "Tim Walz",
+      "pct": 6
+     },
+     {
+      "name": "Alexandria Ocasio-Cortez",
+      "pct": 10
+     },
+     {
+      "name": "Wes Moore",
+      "pct": 2
+     },
+     {
+      "name": "Andy Beshear",
+      "pct": 4
+     },
+     {
+      "name": "Gretchen Whitmer",
+      "pct": 2
+     },
+     {
+      "name": "Gavin Newsom",
+      "pct": 11
+     },
+     {
+      "name": "Josh Shapiro",
+      "pct": 3
+     },
+     {
+      "name": "Stephen A. Smith",
+      "pct": 0
+     },
+     {
+      "name": "Rahm Emanuel",
+      "pct": 1
+     },
+     {
+      "name": "Elizabeth Warren",
+      "pct": 2
+     },
+     {
+      "name": "Mark Kelly",
+      "pct": 1
+     },
+     {
+      "name": "JB Pritzker",
+      "pct": 2
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
     "pollster": "AtlasIntel",
     "url": "https://atlasintel.org/poll/usa-national-2025-07-18",
     "start": "2025-07-13",
@@ -7254,6 +8017,37 @@
     ]
    },
    {
+    "pollster": "J.L. Partners",
+    "url": "https://nypost.com/2025/05/16/us-news/jd-vance-clear-favorite-to-win-the-gop-nomination-in-2028-poll/",
+    "start": "2025-05-13",
+    "end": "2025-05-14",
+    "sample": null,
+    "population": "RV",
+    "results": [
+     {
+      "name": "Kamala Harris",
+      "pct": 30
+     },
+     {
+      "name": "Gavin Newsom",
+      "pct": 7
+     },
+     {
+      "name": "Pete Buttigieg",
+      "pct": 8
+     },
+     {
+      "name": "Alexandria Ocasio-Cortez",
+      "pct": 6
+     },
+     {
+      "name": "Josh Shapiro",
+      "pct": 7
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
     "pollster": "Echelon Insights",
     "url": "https://echeloninsights.com/insights/in-the-news/may-2025-verified-voter-omnibus-2-2-2-2-2",
     "start": "2025-05-08",
@@ -7632,6 +8426,45 @@
     ]
    },
    {
+    "pollster": "Overton Insights",
+    "url": "https://overtoninsights.com/wp-content/uploads/2025/04/Overton-Insights-Poll-April-2025-Crosstabs-Party-Ideology-2024-Vote-1.pdf",
+    "start": "2025-03-24",
+    "end": "2025-03-28",
+    "sample": 512,
+    "population": "RV",
+    "results": [
+     {
+      "name": "Kamala Harris",
+      "pct": 48
+     },
+     {
+      "name": "Alexandria Ocasio-Cortez",
+      "pct": 15
+     },
+     {
+      "name": "Gavin Newsom",
+      "pct": 10
+     },
+     {
+      "name": "Josh Shapiro",
+      "pct": 9
+     },
+     {
+      "name": "Gretchen Whitmer",
+      "pct": 6
+     },
+     {
+      "name": "Wes Moore",
+      "pct": 3
+     },
+     {
+      "name": "Stephen A. Smith",
+      "pct": 2
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
     "pollster": "Morning Consult",
     "url": "https://english.nv.ua/nation/kamala-harris-leads-early-2028-democratic-primary-poll-despite-2024-defeat-50500180.html",
     "start": "2025-03-14",
@@ -7848,6 +8681,69 @@
       "pct": 4
      }
     ]
+   },
+   {
+    "pollster": "Daily Mail/J.L. Partners",
+    "url": "https://www.tiktok.com/@jamesjohnsonpollster/video/7468424749538987307",
+    "start": "2025-02-02",
+    "end": "2025-02-03",
+    "sample": 500,
+    "population": "RV",
+    "results": [
+     {
+      "name": "Kamala Harris",
+      "pct": 30
+     },
+     {
+      "name": "Pete Buttigieg",
+      "pct": 8
+     },
+     {
+      "name": "Gavin Newsom",
+      "pct": 8
+     },
+     {
+      "name": "Tim Walz",
+      "pct": 6
+     },
+     {
+      "name": "Alexandria Ocasio-Cortez",
+      "pct": 5
+     },
+     {
+      "name": "Josh Shapiro",
+      "pct": 5
+     },
+     {
+      "name": "Cory Booker",
+      "pct": 3
+     },
+     {
+      "name": "Gretchen Whitmer",
+      "pct": 3
+     },
+     {
+      "name": "Andy Beshear",
+      "pct": 2
+     },
+     {
+      "name": "John Fetterman",
+      "pct": 2
+     },
+     {
+      "name": "Raphael Warnock",
+      "pct": 2
+     },
+     {
+      "name": "Wes Moore",
+      "pct": 1
+     },
+     {
+      "name": "JB Pritzker",
+      "pct": 3
+     }
+    ],
+    "via": "VoteHub"
    },
    {
     "pollster": "McLaughlin & Associates",
@@ -8686,6 +9582,73 @@
       "pct": 32
      }
     ]
+   },
+   {
+    "pollster": "The Center Square/Noble Predictive Insights",
+    "url": "https://www.thecentersquare.com/national/article_19b7ed72-0788-476f-844a-af8b255eb231.html",
+    "start": "2026-08-12",
+    "end": "2026-08-16",
+    "sample": 930,
+    "population": "RV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 41
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 18
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 6
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 4
+     },
+     {
+      "name": "Greg Abbott",
+      "pct": 3
+     },
+     {
+      "name": "Nikki Haley",
+      "pct": 3
+     },
+     {
+      "name": "Josh Hawley",
+      "pct": 2
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 2
+     },
+     {
+      "name": "Tim Scott",
+      "pct": 2
+     },
+     {
+      "name": "Rand Paul",
+      "pct": 2
+     },
+     {
+      "name": "Katie Britt",
+      "pct": 1
+     },
+     {
+      "name": "Glenn Youngkin",
+      "pct": 1
+     },
+     {
+      "name": "Mike Pompeo",
+      "pct": 1
+     },
+     {
+      "name": "Kristi Noem",
+      "pct": 0
+     }
+    ],
+    "via": "VoteHub"
    },
    {
     "pollster": "Focaldata",
@@ -9538,6 +10501,84 @@
     ]
    },
    {
+    "pollster": "Focaldata/Financial Times",
+    "url": "https://www.focaldata.com/blog/democrats-lead-economy-focaldata-financial-times-poll",
+    "start": "2026-05-01",
+    "end": "2026-05-05",
+    "sample": 1291,
+    "population": "RV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 40
+     },
+     {
+      "name": "Donald Trump Jr.",
+      "pct": 15.2
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 13.9
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 7.5
+     },
+     {
+      "name": "Robert F. Kennedy Jr.",
+      "pct": 5.3
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 2.8
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 2.4
+     },
+     {
+      "name": "Tucker Carlson",
+      "pct": 1.8
+     },
+     {
+      "name": "Thomas Massie",
+      "pct": 0.6
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
+    "pollster": "Harvard CAPS/Harris",
+    "url": "https://harvardharrispoll.com/wp-content/uploads/2026/04/HHP_Apr2026_KeyResults.pdf",
+    "start": "2026-04-23",
+    "end": "2026-04-26",
+    "sample": null,
+    "population": "RV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 48
+     },
+     {
+      "name": "Donald Trump Jr.",
+      "pct": 18
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 16
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 9
+     },
+     {
+      "name": "Tucker Carlson",
+      "pct": 4
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
     "pollster": "Verasight",
     "url": "https://data.verasight.io/politics/among-republicans-jd-vance-leads-a-crowded-2028-primary-field",
     "start": "2026-04-21",
@@ -9712,6 +10753,408 @@
       "pct": 42
      }
     ]
+   },
+   {
+    "pollster": "Yale Youth Poll",
+    "url": "https://youthpoll.yale.edu/spring-2026-results",
+    "start": "2026-03-09",
+    "end": "2026-03-23",
+    "sample": 1224,
+    "population": "RV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 43
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 17
+     },
+     {
+      "name": "Donald Trump Jr.",
+      "pct": 9
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 6
+     },
+     {
+      "name": "Mike Pence",
+      "pct": 4
+     },
+     {
+      "name": "Robert F. Kennedy Jr.",
+      "pct": 3
+     },
+     {
+      "name": "Nikki Haley",
+      "pct": 3
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 2
+     },
+     {
+      "name": "Tucker Carlson",
+      "pct": 2
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 2
+     },
+     {
+      "name": "Greg Abbott",
+      "pct": 1
+     },
+     {
+      "name": "Tulsi Gabbard",
+      "pct": 1
+     },
+     {
+      "name": "Brian Kemp",
+      "pct": 1
+     },
+     {
+      "name": "Josh Hawley",
+      "pct": 1
+     },
+     {
+      "name": "Doug Burgum",
+      "pct": 0
+     },
+     {
+      "name": "Steve Bannon",
+      "pct": 0
+     },
+     {
+      "name": "Glenn Youngkin",
+      "pct": 0
+     },
+     {
+      "name": "Katie Britt",
+      "pct": 0
+     },
+     {
+      "name": "Kristi Noem",
+      "pct": 0
+     },
+     {
+      "name": "Elise Stefanik",
+      "pct": 0
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
+    "pollster": "Echelon Insights",
+    "url": "https://docs.google.com/spreadsheets/d/1KWEl_e6oGvnVZFbCnbJjk9MHy9OAE0y_/edit?gid=537850620#gid=537850620",
+    "start": "2026-03-12",
+    "end": "2026-03-16",
+    "sample": 474,
+    "population": "LV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 40
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 16
+     },
+     {
+      "name": "Donald Trump Jr.",
+      "pct": 9
+     },
+     {
+      "name": "Nikki Haley",
+      "pct": 5
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 5
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 3
+     },
+     {
+      "name": "Robert F. Kennedy Jr.",
+      "pct": 3
+     },
+     {
+      "name": "Josh Hawley",
+      "pct": 1
+     },
+     {
+      "name": "Glenn Youngkin",
+      "pct": 1
+     },
+     {
+      "name": "Tucker Carlson",
+      "pct": 1
+     },
+     {
+      "name": "Tim Scott",
+      "pct": 1
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 1
+     },
+     {
+      "name": "Tulsi Gabbard",
+      "pct": 1
+     },
+     {
+      "name": "Marjorie Taylor Greene",
+      "pct": 1
+     },
+     {
+      "name": "Sarah Huckabee Sanders",
+      "pct": 0
+     },
+     {
+      "name": "Doug Burgum",
+      "pct": 0
+     },
+     {
+      "name": "Kristi Noem",
+      "pct": 0
+     },
+     {
+      "name": "Steve Bannon",
+      "pct": 0
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
+    "pollster": "Focaldata",
+    "url": "https://www.focaldata.com/blog/democrats-increase-lead-and-rubio-stock-surges-amid-iran-war",
+    "start": "2026-03-06",
+    "end": "2026-03-10",
+    "sample": 560,
+    "population": "RV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 47
+     },
+     {
+      "name": "Donald Trump Jr.",
+      "pct": 18
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 15
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 10
+     },
+     {
+      "name": "Robert F. Kennedy Jr.",
+      "pct": 4
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 3
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 2
+     },
+     {
+      "name": "Thomas Massie",
+      "pct": 1
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
+    "pollster": "McLaughlin & Associates",
+    "url": "https://mclaughlinonline.com/pols/wp-content/uploads/2026/03/National-March-Presentation-RELEASE-03-10-26.pdf",
+    "start": "2026-03-04",
+    "end": "2026-03-09",
+    "sample": 440,
+    "population": "LV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 36
+     },
+     {
+      "name": "Donald Trump Jr.",
+      "pct": 15
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 10
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 9
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 4
+     },
+     {
+      "name": "Nikki Haley",
+      "pct": 3
+     },
+     {
+      "name": "Sarah Huckabee Sanders",
+      "pct": 2
+     },
+     {
+      "name": "Tom Cotton",
+      "pct": 1
+     },
+     {
+      "name": "Josh Hawley",
+      "pct": 1
+     },
+     {
+      "name": "Glenn Youngkin",
+      "pct": 1
+     },
+     {
+      "name": "Greg Abbott",
+      "pct": 1
+     },
+     {
+      "name": "Tulsi Gabbard",
+      "pct": 1
+     },
+     {
+      "name": "Rick Scott",
+      "pct": 1
+     },
+     {
+      "name": "Spencer Cox",
+      "pct": 1
+     },
+     {
+      "name": "Tim Scott",
+      "pct": 0
+     },
+     {
+      "name": "Kristi Noem",
+      "pct": 0
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
+    "pollster": "Daily Mail/J.L. Partners",
+    "url": "https://www.dailymail.co.uk/news/article-15611001/jd-vance-midterm-elections-wisconsin.html",
+    "start": "2026-03-02",
+    "end": "2026-03-03",
+    "sample": null,
+    "population": "RV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 53
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 14
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 7
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 3
+     },
+     {
+      "name": "Nikki Haley",
+      "pct": 3
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 3
+     },
+     {
+      "name": "Glenn Youngkin",
+      "pct": 1
+     },
+     {
+      "name": "Tim Scott",
+      "pct": 1
+     },
+     {
+      "name": "Kristi Noem",
+      "pct": 1
+     },
+     {
+      "name": "Scott Bessent",
+      "pct": 1
+     },
+     {
+      "name": "Steve Bannon",
+      "pct": 0
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
+    "pollster": "The Public Sentiment Institute",
+    "url": "https://docs.google.com/spreadsheets/d/1m40rnoHyDTHRmVYF9mYbAjKrriNucbiqzlIO_4nAq_w/edit?gid=1327702577#gid=1327702577",
+    "start": "2026-02-28",
+    "end": "2026-02-28",
+    "sample": 104,
+    "population": "LV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 45
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 19
+     },
+     {
+      "name": "Tucker Carlson",
+      "pct": 6
+     },
+     {
+      "name": "Nikki Haley",
+      "pct": 5
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 5
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 3
+     },
+     {
+      "name": "Glenn Youngkin",
+      "pct": 3
+     },
+     {
+      "name": "Robert F. Kennedy Jr.",
+      "pct": 3
+     },
+     {
+      "name": "Thomas Massie",
+      "pct": 3
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 1
+     },
+     {
+      "name": "Tulsi Gabbard",
+      "pct": 1
+     }
+    ],
+    "via": "VoteHub"
    },
    {
     "pollster": "Harvard CAPS/Harris",
@@ -9988,6 +11431,41 @@
       "pct": 42
      }
     ]
+   },
+   {
+    "pollster": "Focaldata",
+    "url": "https://www.focaldata.com/blog/cost-of-living-fuelling-democrat-strength-in-new-midterms-polling",
+    "start": "2026-01-23",
+    "end": "2026-01-26",
+    "sample": 726,
+    "population": "LV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 52
+     },
+     {
+      "name": "Donald Trump Jr.",
+      "pct": 21
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 8
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 8
+     },
+     {
+      "name": "Nikki Haley",
+      "pct": 7
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 4
+     }
+    ],
+    "via": "VoteHub"
    },
    {
     "pollster": "Echelon Insights",
@@ -11734,6 +13212,57 @@
     ]
    },
    {
+    "pollster": "J.L. Partners",
+    "url": "https://www.tiktok.com/@jamesjohnsonpollster/video/7468010314596945194",
+    "start": "2025-02-02",
+    "end": "2025-02-03",
+    "sample": 1000,
+    "population": "RV",
+    "results": [
+     {
+      "name": "JD Vance",
+      "pct": 57
+     },
+     {
+      "name": "Ron DeSantis",
+      "pct": 13
+     },
+     {
+      "name": "Vivek Ramaswamy",
+      "pct": 8
+     },
+     {
+      "name": "Ted Cruz",
+      "pct": 6
+     },
+     {
+      "name": "Nikki Haley",
+      "pct": 6
+     },
+     {
+      "name": "Tim Scott",
+      "pct": 3
+     },
+     {
+      "name": "Marco Rubio",
+      "pct": 2
+     },
+     {
+      "name": "Kristi Noem",
+      "pct": 1
+     },
+     {
+      "name": "Elise Stefanik",
+      "pct": 1
+     },
+     {
+      "name": "Glenn Youngkin",
+      "pct": 1
+     }
+    ],
+    "via": "VoteHub"
+   },
+   {
     "pollster": "McLaughlin & Associates",
     "url": "https://mclaughlinonline.com/pols/wp-content/uploads/2025/01/National-January-Presentation-RELEASE-01-28-25.pdf",
     "start": "2025-01-22",
@@ -11838,6 +13367,239 @@
       "pct": 30
      }
     ]
+   }
+  ]
+ },
+ "sourceStatus": [
+  {
+   "name": "Wikipedia",
+   "ok": true,
+   "polls": 321,
+   "kept": false
+  },
+  {
+   "name": "VoteHub",
+   "ok": true,
+   "polls": 19,
+   "kept": false
+  },
+  {
+   "name": "PollCheck",
+   "ok": true,
+   "polls": 15,
+   "kept": false
+  },
+  {
+   "name": "FEC",
+   "ok": false,
+   "polls": 0,
+   "kept": true,
+   "note": "HTTP 429 (https://api.open.fec.gov/v1/candidates/totals/?api_key=…&election_year=2028&office=P&sort=-receipts&per_page=100)"
+  }
+ ],
+ "candidates": {
+  "D": [
+   {
+    "name": "Andy Beshear",
+    "status": "interest",
+    "announced": null,
+    "role": "Governor of Kentucky",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Pete Buttigieg",
+    "status": "interest",
+    "announced": null,
+    "role": "Former Secretary of Transportation from Michigan",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Rahm Emanuel",
+    "status": "interest",
+    "announced": null,
+    "role": "Former Ambassador from Illinois",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Ruben Gallego",
+    "status": "interest",
+    "announced": null,
+    "role": "Senator from Arizona",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Kamala Harris",
+    "status": "interest",
+    "announced": null,
+    "role": "Former vice president and 2024 Democratic presidential nominee from California",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Mark Kelly",
+    "status": "interest",
+    "announced": null,
+    "role": "Senator from Arizona",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Ro Khanna",
+    "status": "interest",
+    "announced": null,
+    "role": "Representative from California",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Mitch Landrieu",
+    "status": "interest",
+    "announced": null,
+    "role": "Former Senior Advisor to the President from Louisiana",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Don Lemon",
+    "status": "interest",
+    "announced": null,
+    "role": "Political commentator from New York",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Gavin Newsom",
+    "status": "interest",
+    "announced": null,
+    "role": "Governor of California",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Alexandria Ocasio-Cortez",
+    "status": "interest",
+    "announced": null,
+    "role": "Representative from New York",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Elissa Slotkin",
+    "status": "interest",
+    "announced": null,
+    "role": "Senator from Michigan",
+    "fecId": null,
+    "receipts": null
+   }
+  ],
+  "R": [
+   {
+    "name": "Dan Greaney",
+    "status": "declared",
+    "announced": "2026-05-26",
+    "role": "Television writer",
+    "fecId": "P80009384",
+    "receipts": 78022.97
+   },
+   {
+    "name": "Royce White",
+    "status": "declared",
+    "announced": "2026-08-12",
+    "role": "Republican nominee for U.S. Senate from Minnesota in 2024",
+    "fecId": "P80010549",
+    "receipts": null
+   },
+   {
+    "name": "Gregory Bovino",
+    "status": "exploratory",
+    "announced": "2026-06-08",
+    "role": "Commander-at-large of U.S. Border Patrol (2025–2026)",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "James Fishback",
+    "status": "unclear",
+    "announced": "2026-10-28",
+    "role": "Former manager of Azoria Partners (2023–2026)",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Don Bacon",
+    "status": "interest",
+    "announced": null,
+    "role": "Representative from Nebraska",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Chris Christie",
+    "status": "interest",
+    "announced": null,
+    "role": "Former Governor of New Jersey",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Ted Cruz",
+    "status": "interest",
+    "announced": null,
+    "role": "Senator from Texas",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Ron DeSantis",
+    "status": "interest",
+    "announced": null,
+    "role": "Governor of Florida",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Josh Hawley",
+    "status": "interest",
+    "announced": null,
+    "role": "Senator from Missouri",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "John Kennedy",
+    "status": "interest",
+    "announced": null,
+    "role": "Senator from Louisiana",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Rand Paul",
+    "status": "interest",
+    "announced": null,
+    "role": "Senator from Kentucky",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "Mike Pence",
+    "status": "interest",
+    "announced": null,
+    "role": "Former Vice President from Indiana",
+    "fecId": null,
+    "receipts": null
+   },
+   {
+    "name": "JD Vance",
+    "status": "interest",
+    "announced": null,
+    "role": "Vice President from Ohio",
+    "fecId": null,
+    "receipts": null
    }
   ]
  }

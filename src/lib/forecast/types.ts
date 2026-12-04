@@ -24,6 +24,8 @@ export type Poll = {
   /** In table order. pct is 0–100. */
   results: PollCandidate[];
   undecided: number | null;
+  /** Set when the poll came from a source other than Wikipedia's tables (a PollSource name, e.g. "PollCheck"). */
+  via?: string;
 };
 
 export type MatchupCandidate = { name: string; short: string; party: FParty };
@@ -48,14 +50,60 @@ export type PrimaryPoll = {
   population: Population | null;
   /** Every candidate column with a number; pct 0–100. */
   results: { name: string; pct: number }[];
+  /** Set when the poll came from a source other than Wikipedia's tables (a PollSource name, e.g. "VoteHub"). */
+  via?: string;
+};
+
+/** Where the file's data came from, for attribution. */
+export type PollSource = {
+  /** Short name, used as Poll.via ("Wikipedia", "VoteHub", "PollCheck", "FEC"). */
+  name: string;
+  /** Page or endpoint title as shown in the credits. */
+  title: string;
+  url: string;
+  /** e.g. "CC BY-SA 4.0", "CC BY 4.0", "Public domain". */
+  licence: string;
+  licenceUrl: string | null;
+};
+
+/** How each source fared in the last refresh. */
+export type SourceStatus = {
+  name: string;
+  ok: boolean;
+  /** Polls from this source in the file (after duplicates of Wikipedia polls were dropped). */
+  polls: number;
+  /** True when the source failed and its polls were carried over from the previous file. */
+  kept: boolean;
+  note?: string;
+};
+
+export type CandidateStatus = "declared" | "exploratory" | "unclear" | "interest";
+
+export type Candidate = {
+  name: string;
+  status: CandidateStatus;
+  /** ISO date the campaign or committee was announced, when listed. */
+  announced: string | null;
+  /** Most recent office or role, as listed. */
+  role: string | null;
+  /** FEC candidate id and total receipts (dollars) when matched to an FEC filing. */
+  fecId: string | null;
+  receipts: number | null;
 };
 
 export type PollsFile = {
+  /** When the general-election polls last changed source data (kept from the previous file when they were kept). */
   generatedAt: string;
-  /** Pages the polls were read from (Wikipedia, CC BY-SA 4.0). */
-  sources: { title: string; url: string }[];
+  /** When the refresh last ran successfully (daily at 7 a.m. Central). Absent in older files. */
+  checkedAt?: string;
+  /** Pages and feeds the data was read from, with their licences. Older files lack publisher fields. */
+  sources: (Partial<PollSource> & { title: string; url: string })[];
   matchups: Matchup[];
   primaries: { D: PrimaryPoll[]; R: PrimaryPoll[] };
+  /** Per-source outcome of the last refresh. Absent in older files. */
+  sourceStatus?: SourceStatus[];
+  /** Declared, exploratory and interested candidates per party (Wikipedia, with FEC filings). Absent in older files. */
+  candidates?: { D: Candidate[]; R: Candidate[] };
 };
 
 /** Presidential results for the Maine and Nebraska districts (statewide results come from elections.json). */

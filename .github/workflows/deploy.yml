@@ -1,15 +1,19 @@
 name: Deploy
 
 # Builds the site and publishes it to GitHub Pages (election.wes-griffin.com).
-# The scheduled run refreshes the unofficial 2026 results from Open America and Wikipedia
+# The hourly run refreshes the unofficial 2026 results from Open America and Wikipedia
 # before each build. The page itself also polls Open America in the browser.
-# Once certified 2026 data is folded into the data build, delete the `schedule` block.
+# The 2028 polls refresh once a day, on the first run at or after 7 a.m. Central (scripts/polls-due.mjs);
+# the two daily crons are 7:05 a.m. Central in winter (13:05 UTC) and in summer (12:05 UTC), and the
+# hourly runs catch up if GitHub delays or drops them. A manual run always refreshes the polls.
+# Once certified 2026 data is folded into the data build, delete the hourly cron (keep the 7 a.m. ones).
 # GitHub pauses scheduled workflows after 60 days without commits; re-enable from the Actions tab if needed.
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 * * * *" # hourly, off the top of the hour
+    - cron: "17 * * * *" # hourly, off the top of the hour (2026 results)
+    - cron: "5 12,13 * * *" # 7:05 a.m. Central in summer and in winter (2028 polls)
   workflow_dispatch:
 
 permissions:
@@ -55,23 +59,38 @@ jobs:
         continue-on-error: true
         run: npm run data:live
 
-      # Same pattern for the 2028 polls: start from the deployed file so a failed Wikipedia fetch keeps the last
-      # good polls rather than the committed ones.
+      # Same pattern for the 2028 polls: start from the deployed file so a failed fetch keeps the last good polls
+      # rather than the committed ones, unless the committed file is newer (a push that ships a fresh poll file).
       - name: Seed from the deployed 2028 polls file
         run: |
           if curl -fsSL --max-time 30 https://election.wes-griffin.com/data/polls-2028.json -o /tmp/polls-2028.json \
-            && node -e 'const f=require("/tmp/polls-2028.json"); if (!Array.isArray(f.matchups) || !f.matchups.length) process.exit(1)'; then
+            && node -e '
+              const d = require("/tmp/polls-2028.json");
+              if (!Array.isArray(d.matchups) || !d.matchups.length) process.exit(1);
+              let c = null;
+              try { c = require(process.cwd() + "/public/data/polls-2028.json"); } catch {}
+              const t = (f) => Date.parse(f?.checkedAt ?? f?.generatedAt ?? "") || 0;
+              if (c && t(c) > t(d)) { console.log("the committed file is newer"); process.exit(1); }'; then
             mkdir -p public/data
             cp /tmp/polls-2028.json public/data/polls-2028.json
             echo "seeded from the deployed file"
           else
-            echo "no deployed polls file yet; using the committed one"
+            echo "using the committed polls file"
           fi
 
-      # Reads Wikipedia's 2028 polling tables (one batch request). Keeps the last good file on failure.
+      # Once a day, at the first run at or after 7 a.m. Central, or on a manual run.
+      - name: Is the 2028 poll refresh due?
+        id: polls
+        run: node scripts/polls-due.mjs public/data/polls-2028.json
+
+      # Reads the 2028 polls from every source. Keeps the last good data for any source that fails.
       - name: Refresh 2028 polls
-        timeout-minutes: 5
+        if: steps.polls.outputs.due == 'true'
+        timeout-minutes: 8
         continue-on-error: true
+        env:
+          # Optional free api.data.gov key for the FEC candidate data; the public DEMO_KEY is used when unset.
+          FEC_API_KEY: ${{ secrets.FEC_API_KEY }}
         run: npm run data:polls
 
       - run: npm run build

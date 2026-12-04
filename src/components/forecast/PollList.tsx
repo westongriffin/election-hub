@@ -35,6 +35,12 @@ export function PollList({ matchup, national, sides, asOf }: Props) {
     [matchup, asOf],
   );
 
+  const viaNames = useMemo(() => {
+    const names = new Set<string>();
+    for (const p of [...matchup.national, ...Object.values(matchup.states).flat()]) if (p.via) names.add(p.via);
+    return [...names].sort();
+  }, [matchup]);
+
   const table = (polls: Poll[], avg: Average) => {
     const total = Object.values(avg.weights).reduce((a, w) => a + w, 0);
     return (
@@ -69,6 +75,12 @@ export function PollList({ matchup, national, sides, asOf }: Props) {
                     ) : (
                       p.pollster
                     )}
+                    {p.via ? (
+                      <>
+                        {" "}
+                        <span className="fc-via">via {p.via}</span>
+                      </>
+                    ) : null}
                   </td>
                   <td>{fmtRange(p.start, p.end)}</td>
                   <td title={p.population ? POP[p.population] : undefined}>
@@ -113,6 +125,7 @@ export function PollList({ matchup, national, sides, asOf }: Props) {
       )}
       <p className="muted small" style={{ marginTop: 8 }}>
         Margin is each poll's {sides.D.short}–{sides.R.short} two-party margin: (D − R) / (D + R). Weight is the poll's share of the average.
+        {viaNames.length ? ` Polls marked “via ${viaNames.join("” or “via ")}” come from ${viaNames.join(" and ")} and are not in Wikipedia's tables yet.` : ""}
       </p>
     </div>
   );

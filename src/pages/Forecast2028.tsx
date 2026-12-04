@@ -12,11 +12,17 @@ import { ProjectionTable } from "../components/forecast/ProjectionTable";
 import { PollList } from "../components/forecast/PollList";
 import { NominationCards } from "../components/forecast/NominationCards";
 import { Methodology } from "../components/forecast/Methodology";
+import { Candidates } from "../components/forecast/Candidates";
 import { rampStyle } from "../components/forecast/colors";
-import { fmtDate, marginText, nextOverride, sidesOf, type Override } from "../components/forecast/shared";
+import { fmtCheck, fmtDate, marginText, nextOverride, sidesOf, type Override } from "../components/forecast/shared";
 
 const POLLS_URL = "./data/polls-2028.json";
 const SIMS = 10_000;
+/** How often an open page looks for a newer poll file, and the least time between two looks. */
+const RECHECK_MS = 30 * 60_000;
+const MIN_GAP_MS = 10 * 60_000;
+/** Identifies one refresh of the poll file. */
+const stamp = (f: PollsFile) => `${f.checkedAt ?? ""}|${f.generatedAt}`;
 /** A recompute slower than this switches the sliders to debounced commits. */
 const SLOW_MS = 80;
 
@@ -45,7 +51,7 @@ type Load = { status: "loading" } | { status: "error"; message: string } | { sta
 type Props = { isDark: boolean; onToggleTheme: () => void };
 
 export function Forecast2028({ isDark, onToggleTheme }: Props) {
-  const [asOf] = useState(() => new Date());
+  const [asOf, setAsOf] = useState(() => new Date());
   const [load, setLoad] = useState<Load>({ status: "loading" });
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const [slow, setSlow] = useState(false);
@@ -56,33 +62,64 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
     document.title = "2028 Forecast · Election Hub";
   }, []);
 
-  // Load the poll file once.
+  // Load the poll file, then look for a newer one (the polls refresh daily at 7 a.m. Central) every
+  // RECHECK_MS while the page is open and whenever the tab comes back into view.
   useEffect(() => {
     let alive = true;
-    (async () => {
+    let lastTry = 0;
+    let current: PollsFile | null = null;
+    const get = async (): Promise<PollsFile> => {
+      const res = await fetch(POLLS_URL, { cache: "no-cache" });
+      if (!res.ok) throw new Error(`The poll file could not be loaded (HTTP ${res.status}).`);
+      let f: PollsFile;
       try {
-        const res = await fetch(POLLS_URL, { cache: "no-cache" });
-        if (!res.ok) throw new Error(`The poll file could not be loaded (HTTP ${res.status}).`);
-        let f: PollsFile;
-        try {
-          f = (await res.json()) as PollsFile;
-        } catch {
-          throw new Error("The poll file is missing or is not valid JSON.");
-        }
-        if (!f || !Array.isArray(f.matchups)) throw new Error("The poll file is not in the expected format.");
-        if (!alive) return;
-        const q = forecastQuery(window.location.hash);
-        setLoad({ status: "ok", file: f });
-        setLostMatchup(lostMatchupNote(q, f, asOf));
-        setScenario(decodeScenario(q, f, asOf));
+        f = (await res.json()) as PollsFile;
+      } catch {
+        throw new Error("The poll file is missing or is not valid JSON.");
+      }
+      if (!f || !Array.isArray(f.matchups)) throw new Error("The poll file is not in the expected format.");
+      return f;
+    };
+    const apply = (f: PollsFile) => {
+      const now = new Date();
+      const q = forecastQuery(window.location.hash);
+      current = f;
+      setAsOf(now);
+      setLoad({ status: "ok", file: f });
+      setLostMatchup(lostMatchupNote(q, f, now));
+      setScenario(decodeScenario(q, f, now));
+    };
+    const check = async () => {
+      if (Date.now() - lastTry < MIN_GAP_MS) return;
+      lastTry = Date.now();
+      try {
+        const f = await get();
+        if (!alive || !current) return;
+        if (stamp(f) !== stamp(current)) apply(f);
+      } catch {
+        // Keep showing the polls already loaded.
+      }
+    };
+    (async () => {
+      lastTry = Date.now();
+      try {
+        const f = await get();
+        if (alive) apply(f);
       } catch (e) {
         if (alive) setLoad({ status: "error", message: e instanceof Error ? e.message : String(e) });
       }
     })();
+    const timer = window.setInterval(check, RECHECK_MS);
+    const onVisible = () => {
+      if (document.visibilityState === "visible") void check();
+    };
+    document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", onVisible);
     };
-  }, [asOf]);
+  }, []);
 
   // A pasted or edited link: read the scenario from the hash again.
   useEffect(() => {
@@ -151,7 +188,7 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
           model only.
         </p>
         <p className="muted small tabular">
-          {file ? `Polls read ${fmtDate(file.generatedAt)} · ` : ""}
+          {file ? `Polls checked daily at 7 a.m. Central, last ${fmtCheck(file.checkedAt ?? file.generatedAt)} · ` : ""}
           {fc ? `${fc.daysToElection} days to Election Day, ${fmtDate(ELECTION_DAY)}` : `Election Day ${fmtDate(ELECTION_DAY)}`}
           {fc ? ` · ${fc.matchup.label}` : ""}
         </p>
@@ -221,6 +258,7 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
             </div>
 
             <NominationCards file={file} asOf={asOf} />
+            <Candidates file={file} />
             <Methodology file={file} />
           </div>
         </>
