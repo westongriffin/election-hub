@@ -1,4 +1,6 @@
 import type { Candidate, CandidateStatus, PollsFile } from "../../lib/forecast/types";
+import { nameSlug } from "../../lib/links";
+import { DrillLink } from "../DrillLink";
 import { fmtDate } from "./shared";
 
 const WIKI = {
@@ -20,23 +22,27 @@ function money(n: number): string {
   return `$${(n / 1_000_000).toFixed(n < 9_950_000 ? 1 : 0)}M`;
 }
 
-function Person({ c }: { c: Candidate }) {
+function Person({ c, party, q }: { c: Candidate; party: "D" | "R"; q: string }) {
   const raised = c.receipts != null && Number.isFinite(c.receipts) ? `${money(c.receipts)} raised` : null;
   return (
     <li>
-      <strong>{c.name}</strong>
+      <strong>
+        <DrillLink to={{ kind: "f2028candidate", slug: nameSlug(c.name), q }}>{c.name}</DrillLink>
+      </strong>
       {c.role ? <span className="muted"> · {c.role}</span> : null}
       {c.announced || raised ? (
         <div className="muted small tabular">
-          {c.announced ? `Announced ${fmtDate(c.announced)}` : null}
+          {c.announced ? (
+            <>
+              Announced <DrillLink to={{ kind: "external", url: WIKI[party] }}>{fmtDate(c.announced)}</DrillLink>
+            </>
+          ) : null}
           {c.announced && raised ? " · " : null}
           {raised ? (
             c.fecId ? (
-              <a href={`https://www.fec.gov/data/candidate/${encodeURIComponent(c.fecId)}/`} target="_blank" rel="noopener noreferrer">
-                {raised}
-              </a>
+              <DrillLink to={{ kind: "external", url: `https://www.fec.gov/data/candidate/${encodeURIComponent(c.fecId)}/` }}>{raised}</DrillLink>
             ) : (
-              raised
+              <DrillLink to={{ kind: "source", id: "fec" }}>{raised}</DrillLink>
             )
           ) : null}
         </div>
@@ -45,7 +51,7 @@ function Person({ c }: { c: Candidate }) {
   );
 }
 
-function Column({ party, list }: { party: "D" | "R"; list: Candidate[] }) {
+function Column({ party, list, q }: { party: "D" | "R"; list: Candidate[]; q: string }) {
   const running = GROUPS.map((g) => ({ ...g, people: list.filter((c) => c.status === g.status) })).filter((g) => g.people.length > 0);
   const interest = list.filter((c) => c.status === "interest");
   return (
@@ -59,7 +65,7 @@ function Column({ party, list }: { party: "D" | "R"; list: Candidate[] }) {
             </h4>
             <ul className="fc-cands-list">
               {g.people.map((c) => (
-                <Person key={c.name} c={c} />
+                <Person key={c.name} c={c} party={party} q={q} />
               ))}
             </ul>
           </div>
@@ -69,14 +75,20 @@ function Column({ party, list }: { party: "D" | "R"; list: Candidate[] }) {
       )}
       {interest.length ? (
         <p className="small fc-cands-interest">
-          <span className="muted">Expressed interest:</span> {interest.map((c) => c.name).join(", ")}
+          <span className="muted">Expressed interest:</span>{" "}
+          {interest.map((c, i) => (
+            <span key={c.name}>
+              {i > 0 ? ", " : ""}
+              <DrillLink to={{ kind: "f2028candidate", slug: nameSlug(c.name), q }}>{c.name}</DrillLink>
+            </span>
+          ))}
         </p>
       ) : null}
     </section>
   );
 }
 
-export function Candidates({ file }: { file: PollsFile }) {
+export function Candidates({ file, q }: { file: PollsFile; q: string }) {
   const c = file.candidates;
   if (!c) return null;
   // Credit FEC only when some candidate actually shows a fundraising figure.
@@ -88,25 +100,15 @@ export function Candidates({ file }: { file: PollsFile }) {
         <p>Declared, exploring or unclear, then those who have expressed interest</p>
       </div>
       <div className="fc-cands-grid">
-        <Column party="D" list={c.D ?? []} />
-        <Column party="R" list={c.R ?? []} />
+        <Column party="D" list={c.D ?? []} q={q} />
+        <Column party="R" list={c.R ?? []} q={q} />
       </div>
       <p className="muted small" style={{ marginTop: 10 }}>
-        From Wikipedia's primary articles (
-        <a href={WIKI.D} target="_blank" rel="noopener noreferrer">
-          Democratic
-        </a>
-        ,{" "}
-        <a href={WIKI.R} target="_blank" rel="noopener noreferrer">
-          Republican
-        </a>
-        )
+        From Wikipedia's primary articles (<DrillLink to={{ kind: "external", url: WIKI.D }}>Democratic</DrillLink>,{" "}
+        <DrillLink to={{ kind: "external", url: WIKI.R }}>Republican</DrillLink>; <DrillLink to={{ kind: "source", id: "wikipedia-polls" }}>about this source</DrillLink>)
         {hasReceipts ? (
           <>
-            ; fundraising from{" "}
-            <a href={FEC_LIST} target="_blank" rel="noopener noreferrer">
-              FEC filings
-            </a>
+            ; fundraising from <DrillLink to={{ kind: "external", url: FEC_LIST }}>FEC filings</DrillLink> (<DrillLink to={{ kind: "source", id: "fec" }}>about this source</DrillLink>)
           </>
         ) : null}
         .

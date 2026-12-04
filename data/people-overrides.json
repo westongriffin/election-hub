@@ -1,0 +1,168 @@
+{
+  "_doc": [
+    "Hand-kept corrections for scripts/build-catalog.mjs (people.json). Keys are person keys 'ST|LAST|FIRST' as the build prints them",
+    "(state code or US for presidential candidates, surname and canonical first name, upper case, accents and punctuation removed),",
+    "or 'bioguide:<ID>' for members of Congress.",
+    "merge: groups of keys that are one person (people who ran in several states or for president and a state office).",
+    "split: move the mentions of a key whose name matches 'match' (a regular expression, case-insensitive) to a separate person.",
+    "bioguide: person key -> Bioguide id, for members the automatic match misses (known by a middle name or an unlisted nickname, or a changed surname).",
+    "names: display name for a person, by any of its keys. slugs: fixed person id, by any of its keys.",
+    "ids: extra identifiers (wikipedia title, wikidata) for people outside congress-legislators.",
+    "Slugs are otherwise kept stable by inheriting them from the previous public/data/people.json (by shared race ids)."
+  ],
+  "merge": [
+    {
+      "keys": [
+        "US|BUSH|GEORGE",
+        "TX|BUSH|GEORGE"
+      ],
+      "why": "George W. Bush: TX-19 House 1978, governor of Texas 1994 and 1998, President 2000 and 2004 (George H. W. Bush is split off below)"
+    },
+    {
+      "keys": [
+        "US|CLINTON|WILLIAM",
+        "AR|CLINTON|WILLIAM"
+      ],
+      "why": "Bill Clinton: governor of Arkansas, President 1992 and 1996"
+    },
+    {
+      "keys": [
+        "US|DUKAKIS|MICHAEL",
+        "MA|DUKAKIS|MICHAEL"
+      ],
+      "why": "Michael Dukakis: governor of Massachusetts, President 1988"
+    },
+    {
+      "keys": [
+        "US|ROMNEY|WILLARD",
+        "MA|ROMNEY|WILLARD",
+        "UT|ROMNEY|WILLARD"
+      ],
+      "why": "Mitt Romney: Massachusetts Senate 1994 and governor 2002, President 2012, Utah Senate 2018"
+    },
+    {
+      "keys": [
+        "US|JOHNSON|GARY",
+        "NM|JOHNSON|GARY"
+      ],
+      "why": "Gary Johnson: governor of New Mexico 1994 and 1998, President 2012 and 2016"
+    },
+    {
+      "keys": [
+        "US|STEIN|JILL",
+        "MA|STEIN|JILL"
+      ],
+      "why": "Jill Stein: Massachusetts governor 2002 and 2010, President 2012, 2016 and 2024"
+    },
+    {
+      "keys": [
+        "US|MCKINNEY|CYNTHIA",
+        "GA|MCKINNEY|CYNTHIA"
+      ],
+      "why": "Cynthia McKinney: GA House, Green presidential nominee 2008"
+    },
+    {
+      "keys": [
+        "US|GOODE|VIRGIL",
+        "VA|GOODE|VIRGIL"
+      ],
+      "why": "Virgil Goode: VA House, Constitution Party presidential nominee 2012"
+    },
+    {
+      "keys": [
+        "US|BARR|ROBERT",
+        "GA|BARR|ROBERT"
+      ],
+      "why": "Bob Barr: GA House, Libertarian presidential nominee 2008"
+    },
+    {
+      "keys": [
+        "US|PAUL|RONALD",
+        "TX|PAUL|RONALD"
+      ],
+      "why": "Ron Paul: TX House, Libertarian presidential nominee 1988"
+    },
+    {
+      "keys": [
+        "US|SANDERS|BERNARD",
+        "VT|SANDERS|BERNARD"
+      ],
+      "why": "Bernie Sanders: one 2016 electoral vote; VT governor, House and Senate races"
+    },
+    {
+      "keys": [
+        "US|KASICH|JOHN",
+        "OH|KASICH|JOHN"
+      ],
+      "why": "John Kasich: OH House and governor; one 2016 electoral vote"
+    },
+    {
+      "keys": [
+        "US|BENTSEN|LLOYD",
+        "TX|BENTSEN|LLOYD"
+      ],
+      "why": "Lloyd Bentsen: Texas Senate; one 1988 electoral vote"
+    },
+    {
+      "keys": [
+        "US|EDWARDS|JOHN",
+        "NC|EDWARDS|JOHN"
+      ],
+      "why": "John Edwards: North Carolina Senate 1998; one 2004 electoral vote"
+    },
+    {
+      "keys": [
+        "CA|BROWN|EDMUND",
+        "CA|BROWN|GERALD"
+      ],
+      "why": "Jerry Brown (Edmund G. Brown Jr.): governor 1978, 2010, 2014; Senate 1982"
+    }
+  ],
+  "split": [
+    {
+      "key": "US|BUSH|GEORGE",
+      "match": "H\\.? ?W\\.?|HERBERT",
+      "why": "George H. W. Bush (1988, 1992) and George W. Bush (2000, 2004) share a key"
+    },
+    {
+      "key": "TX|BUSH|GEORGE",
+      "match": "George P\\.|PRESCOTT",
+      "why": "George P. Bush (Texas land commissioner 2014, 2018; attorney general primary 2022) is not George W. Bush"
+    }
+  ],
+  "bioguide": {
+    "LA|HUCKABY|GERALD": "H000901",
+    "MN|WEBER|VIN": "W000237",
+    "UT|MCKAY|GUN": "M000490",
+    "WV|STATON|MICK": "S000818",
+    "GA|CLELAND|MAX": "C001034",
+    "TX|CRUZHERNANDEZ|MONICA": "D000594",
+    "TX|CRUZ|MONICA": "D000594",
+    "AR|LINCOLN|BLANCHE": "L000035",
+    "AR|LAMBERT|BLANCHE": "L000035"
+  },
+  "names": {
+    "US|BUSH|GEORGE": "George W. Bush",
+    "US|BUSH|GEORGE#split": "George H. W. Bush",
+    "US|CLINTON|WILLIAM": "Bill Clinton",
+    "US|CARTER|JAMES": "Jimmy Carter",
+    "US|TRUMP|DONALD": "Donald Trump",
+    "US|OBAMA|BARACK": "Barack Obama",
+    "US|REAGAN|RONALD": "Ronald Reagan",
+    "US|ROMNEY|WILLARD": "Mitt Romney",
+    "CA|BROWN|EDMUND": "Jerry Brown",
+    "TX|BUSH|GEORGE#split": "George P. Bush"
+  },
+  "slugs": {},
+  "ids": {
+    "US|CARTER|JAMES": {
+      "wikipedia": "Jimmy Carter"
+    },
+    "US|REAGAN|RONALD": {
+      "wikipedia": "Ronald Reagan"
+    },
+    "US|CLINTON|WILLIAM": {
+      "wikipedia": "Bill Clinton"
+    }
+  }
+}

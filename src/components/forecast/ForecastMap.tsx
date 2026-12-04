@@ -1,61 +1,38 @@
-import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
-import shapes from "../../data/state-paths.json";
+import { useCallback, useId, useMemo, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import type { Override, UnitProjection } from "../../lib/forecast/types";
+import { BOX_H, BOX_W, BOX_X, CALLOUTS, DISTRICTS, DIST_Y0, STATES, tileY } from "../../lib/f2028-main/geometry";
+import { useWidth } from "../../lib/useWidth";
+import { LABEL_AT, WIDE_MAP_PX, mapLabel, tileFont } from "./mapLabels";
 import { TipRow, Tooltip } from "../Tooltip";
-import { ratingFill, strongFill, unitFill, unitSwatch } from "./colors";
+import { ratingFill, shownRating, unitFill, unitSwatch, unitText } from "./colors";
+import { DrillLink } from "../DrillLink";
+import { ratingParam } from "../../lib/f2028-main/evSegments";
+import { withParams } from "../../lib/f2028-main/forecastData";
 import { RatingPicker, type PickerAnchor } from "./RatingPicker";
 import { MODEL_LABEL, RATINGS, isLockPick, marginText, pickText, sourceText, unitFacts, useMediaQuery, winText, type Sides } from "./shared";
 
-type Shape = { abbr: string; name: string; d: string; x: number; y: number };
-const states = shapes as Shape[];
-
-/** Bounding boxes from the path coordinates (M/L/Z only), to decide which states get an on-map label. */
-const BOX: Record<string, { w: number; h: number }> = Object.fromEntries(
-  states.map((s) => {
-    const nums = (s.d.match(/-?\d+(?:\.\d+)?/g) ?? []).map(Number);
-    let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity;
-    for (let i = 0; i + 1 < nums.length; i += 2) {
-      x0 = Math.min(x0, nums[i]);
-      x1 = Math.max(x1, nums[i]);
-      y0 = Math.min(y0, nums[i + 1]);
-      y1 = Math.max(y1, nums[i + 1]);
-    }
-    return [s.abbr, { w: x1 - x0, h: y1 - y0 }];
-  }),
-);
-
-/** Small eastern states get a clickable callout box in the Atlantic. */
-const CALLOUTS = ["VT", "NH", "MA", "RI", "CT", "NJ", "DE", "MD", "DC"];
-const DISTRICTS = ["ME-1", "ME-2", "NE-1", "NE-2", "NE-3"];
-const BOX_X = 908;
-const BOX_W = 46;
-const BOX_H = 20;
-const CALLOUT_Y0 = 190;
-const STEP = 24;
-const DIST_Y0 = 438;
-/** Below this width the callouts and district tiles become HTML buttons under the map (44 x 32 px or more). */
-const NARROW = "(max-width: 600px)";
-/** At or below this width the colour picker is a bottom sheet instead of a popover. */
+/** Below this width, or on touch screens below tablet-landscape width, the callouts and district tiles become HTML buttons
+ * under the map (40 px or taller), and the map labels switch to large type on the big states only. */
+const NARROW = "(max-width: 600px), (pointer: coarse) and (max-width: 900px)";
+/** At or below this width the rating picker is a bottom sheet instead of a popover. */
 const SHEET = "(max-width: 520px)";
 
 type Props = {
   units: Record<string, UnitProjection>;
   sides: Sides;
-  /** Set a unit's pick (a rating colour), or clear it with undefined. */
+  /** Set a unit's pick (a rating), or clear it with undefined. */
   onSet: (code: string, o: Override | undefined) => void;
+  /** The scenario query (without "?"): when given, each legend entry links to the states with that rating. */
+  q?: string;
 };
 
 type Open = { code: string; anchor: PickerAnchor; n: number } | null;
-
-/** Anchor for an element opened from the keyboard: its centre. */
-function centreOf(el: HTMLElement | SVGElement): PickerAnchor {
-  const r = el.getBoundingClientRect();
-  return { x: r.left + r.width / 2, y: r.top + r.height / 2, el };
-}
-
 type Hover = { code: string; x: number; y: number } | null;
+type Mark = { code: string; name: string; x: number; y: number };
 
-type Handlers = {
+/** Props of one focusable mark (state shape or tile). */
+type MarkProps = {
+  ref: (el: SVGElement | null) => void;
   tabIndex: number;
   role: string;
   "aria-label": string;
@@ -69,23 +46,89 @@ type Handlers = {
   onBlur: () => void;
 };
 
-export function ForecastMap({ units, sides, onSet }: Props) {
+/** Anchor for an element opened from the keyboard: its center. */
+function centerOf(el: HTMLElement | SVGElement): PickerAnchor {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, el };
+}
+
+/**
+ * The nearest mark from `from` in an arrow direction: candidates must lie in that half-plane; distance along the
+ * direction counts once and the sideways offset twice, so Right from Ohio goes to Pennsylvania, not to Michigan.
+ */
+function nearest(from: Mark, marks: Mark[], dir: "left" | "right" | "up" | "down"): Mark | null {
+  let best: Mark | null = null;
+  let score = Infinity;
+  for (const m of marks) {
+    if (m.code === from.code) continue;
+    const dx = m.x - from.x;
+    const dy = m.y - from.y;
+    const along = dir === "right" ? dx : dir === "left" ? -dx : dir === "down" ? dy : -dy;
+    const side = dir === "left" || dir === "right" ? Math.abs(dy) : Math.abs(dx);
+    if (along <= 2) continue;
+    const s = along + side * 2;
+    if (s < score) {
+      score = s;
+      best = m;
+    }
+  }
+  return best;
+}
+
+/**
+ * The editable electoral map. Clicking (or Enter on) a state opens the rating picker, which also links to the state's
+ * page; the projection table under the map links every state too. The map is one tab stop: arrow keys move to the
+ * nearest state in that direction, Home and End to the first and last state by name, and typing a letter jumps to the
+ * next state starting with it.
+ */
+export function ForecastMap({ units, sides, onSet, q }: Props) {
   const [hover, setHover] = useState<Hover>(null);
   const [open, setOpen] = useState<Open>(null);
-  const narrow = useMediaQuery(NARROW);
+  const [ring, setRing] = useState<string | null>(null);
+  const [wrapRef, wrapW] = useWidth<HTMLDivElement>(960);
+  const scale = wrapW / 960;
+  const narrow = useMediaQuery(NARROW) || wrapW < WIDE_MAP_PX;
   const sheet = useMediaQuery(SHEET);
-  const hatchId = `fc-hatch-${useId().replace(/:/g, "")}`;
+  const uid = useId().replace(/:/g, "");
+  const hatchId = `fc-hatch-${uid}`;
+  const helpId = `fc-map-help-${uid}`;
+  const els = useRef(new Map<string, SVGElement>());
+
+  // Focus order and positions. Wide: every state shape except the nine small eastern states (their tiles stand in for
+  // them) plus the tiles. Narrow: the shapes only; the small states and districts are buttons under the map.
+  const marks = useMemo<Mark[]>(() => {
+    const out: Mark[] = [];
+    for (const s of STATES) {
+      if (!units[s.abbr] || CALLOUTS.includes(s.abbr)) continue;
+      out.push({ code: s.abbr, name: units[s.abbr].name, x: s.x, y: s.y });
+    }
+    if (!narrow) {
+      for (const code of [...CALLOUTS, ...DISTRICTS]) {
+        const y = tileY(code);
+        if (units[code] && y != null) out.push({ code, name: units[code].name, x: BOX_X + BOX_W / 2, y: y + BOX_H / 2 });
+      }
+    }
+    return out.sort((a, b) => a.name.localeCompare(b.name) || a.code.localeCompare(b.code));
+  }, [units, narrow]);
+  /** Electoral votes per shown rating (picks count under the picked rating), for the legend links. */
+  const evByRating = useMemo(() => {
+    const out: Partial<Record<string, number>> = {};
+    for (const u of Object.values(units)) out[shownRating(u)] = (out[shownRating(u)] ?? 0) + u.ev;
+    return out;
+  }, [units]);
+  const [active, setActive] = useState<string>("");
+  const activeCode = marks.some((m) => m.code === active) ? active : (marks[0]?.code ?? "");
 
   const seq = useRef(0);
   const show = useCallback((code: string, anchor: PickerAnchor) => {
     setHover(null);
     setOpen({ code, anchor, n: ++seq.current });
   }, []);
-  /** A click opens the picker at the pointer; a keyboard "click" (detail 0) at the element's centre. */
+  /** A click opens the picker at the pointer; a keyboard "click" (detail 0) at the element's center. */
   const openFromClick = useCallback(
     (code: string, e: MouseEvent<Element>) => {
       const el = e.currentTarget as HTMLElement | SVGElement;
-      show(code, e.detail === 0 ? centreOf(el) : { x: e.clientX, y: e.clientY, el });
+      show(code, e.detail === 0 ? centerOf(el) : { x: e.clientX, y: e.clientY, el });
     },
     [show],
   );
@@ -97,29 +140,76 @@ export function ForecastMap({ units, sides, onSet }: Props) {
     [open],
   );
 
-  const handlers = (code: string): Handlers => ({
-    tabIndex: 0,
+  const focusMark = (code: string) => {
+    setActive(code);
+    els.current.get(code)?.focus({ preventScroll: false });
+  };
+
+  const onKey = (code: string, e: KeyboardEvent) => {
+    const i = marks.findIndex((m) => m.code === code);
+    const here = marks[i];
+    const dirs: Record<string, "left" | "right" | "up" | "down"> = { ArrowLeft: "left", ArrowRight: "right", ArrowUp: "up", ArrowDown: "down" };
+    if (e.key === "Enter" || e.key === " ") {
+      e.preventDefault();
+      show(code, centerOf(e.currentTarget as HTMLElement | SVGElement));
+    } else if (dirs[e.key] && here) {
+      e.preventDefault();
+      const next = nearest(here, marks, dirs[e.key]);
+      if (next) focusMark(next.code);
+    } else if (e.key === "Home" || e.key === "End") {
+      e.preventDefault();
+      const m = e.key === "Home" ? marks[0] : marks[marks.length - 1];
+      if (m) focusMark(m.code);
+    } else if (/^[a-z]$/i.test(e.key) && !e.metaKey && !e.ctrlKey && !e.altKey) {
+      const k = e.key.toLowerCase();
+      for (let j = 1; j <= marks.length; j++) {
+        const m = marks[(i + j) % marks.length];
+        if (m.name.toLowerCase().startsWith(k)) {
+          e.preventDefault();
+          focusMark(m.code);
+          break;
+        }
+      }
+    }
+  };
+
+  /** Props for one focusable mark (state shape or tile). */
+  const markProps = (code: string): MarkProps => ({
+    ref: (el: SVGElement | null) => {
+      if (el) els.current.set(code, el);
+      else els.current.delete(code);
+    },
+    tabIndex: code === activeCode ? 0 : -1,
     role: "button",
-    "aria-label": units[code] ? unitFacts(units[code], sides) : code,
+    "aria-label": units[code] ? `${unitFacts(units[code], sides)} Press Enter to choose a rating.` : code,
     "aria-haspopup": "dialog",
     "aria-expanded": open?.code === code,
     onClick: (e: MouseEvent<Element>) => openFromClick(code, e),
-    onKeyDown: (e: KeyboardEvent) => {
-      if (e.key === "Enter" || e.key === " ") {
-        e.preventDefault();
-        show(code, centreOf(e.currentTarget as HTMLElement | SVGElement));
-      }
-    },
+    onKeyDown: (e: KeyboardEvent) => onKey(code, e),
     onPointerMove: (e: { clientX: number; clientY: number }) => {
       if (!open) setHover({ code, x: e.clientX, y: e.clientY });
     },
     onPointerLeave: () => setHover(null),
     onFocus: (e: { currentTarget: Element }) => {
+      setActive(code);
+      if (e.currentTarget.matches(":focus-visible")) setRing(code);
       if (open) return;
       const r = e.currentTarget.getBoundingClientRect();
       setHover({ code, x: r.left + r.width / 2, y: r.top + r.height / 2 });
     },
-    onBlur: () => setHover(null),
+    onBlur: () => {
+      setHover(null);
+      setRing((c) => (c === code ? null : c));
+    },
+  });
+  /** Pointer-only props for the small-state shapes the tiles or buttons stand in for. */
+  const pointerOnly = (code: string) => ({
+    "aria-hidden": true,
+    onClick: (e: MouseEvent<Element>) => openFromClick(code, e),
+    onPointerMove: (e: { clientX: number; clientY: number }) => {
+      if (!open) setHover({ code, x: e.clientX, y: e.clientY });
+    },
+    onPointerLeave: () => setHover(null),
   });
 
   const hu = hover ? units[hover.code] : undefined;
@@ -133,60 +223,84 @@ export function ForecastMap({ units, sides, onSet }: Props) {
       <TipRow label={hu.override ? MODEL_LABEL : "Margin"} value={marginText(hu.margin, sides)} />
       {isLockPick(hu.override) ? null : <TipRow label="Chance" value={winText(hu, sides)} />}
       <TipRow label="Source" value={sourceText(hu)} />
-      <div className="muted small">{narrow ? "Tap to choose a colour" : "Click to choose a colour"}</div>
+      <div className="muted small">{narrow ? "Tap" : "Click"} to choose a rating or open the state's page</div>
     </>
   ) : null;
 
-  const textClass = (u: UnitProjection | undefined) => (u && strongFill(u) ? "fc-on-strong" : undefined);
+  const ringShape = ring ? STATES.find((s) => s.abbr === ring && !CALLOUTS.includes(s.abbr)) : undefined;
+  const ringTile = ring && !ringShape ? tileY(ring) : null;
 
   return (
-    <div className="map-wrap fc-map-wrap">
-      <svg className="us-map fc-map" viewBox="0 0 960 600" role="group" aria-label="Editable electoral map. Each state is a button that opens a dialog with a list of rating colours.">
+    <div className="map-wrap fc-map-wrap" ref={wrapRef}>
+      <p id={helpId} className="sr-only">
+        Editable electoral map, one stop in the tab order. Arrow keys move to the nearest state in that direction, Home and End go to the first and last
+        state by name, and typing a letter jumps to the next state starting with it. Enter opens the rating dialog, which also links to the state's page.
+        The table after the scenario controls lists every state with a link.
+      </p>
+      <svg className={`us-map fc-map${narrow ? " fcm-narrow" : ""}`} viewBox="0 0 960 600" role="group" aria-label="Electoral map" aria-describedby={helpId}>
         <defs>
           <pattern id={hatchId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="2.6" height="7" fill="var(--fc-hatch)" />
           </pattern>
         </defs>
-        {states.map((s) => {
+        {STATES.map((s) => {
           const u = units[s.abbr];
           if (!u) return null;
+          const small = CALLOUTS.includes(s.abbr);
+          const cls = hover?.code === s.abbr || open?.code === s.abbr ? "picked" : undefined;
           return (
             <g key={s.abbr}>
-              <path d={s.d} fill={unitFill(u)} className={hover?.code === s.abbr || open?.code === s.abbr ? "picked" : undefined} {...handlers(s.abbr)} />
+              {small ? <path d={s.d} fill={unitFill(u)} className={cls} {...pointerOnly(s.abbr)} /> : <path d={s.d} fill={unitFill(u)} className={cls} {...markProps(s.abbr)} />}
               {u.override ? <path d={s.d} fill={`url(#${hatchId})`} className="fc-hatch-overlay" aria-hidden="true" /> : null}
             </g>
           );
         })}
-        {states.map((s) => {
-          if (CALLOUTS.includes(s.abbr)) return null;
-          const b = BOX[s.abbr];
-          const u = units[s.abbr];
-          if (!b || !u || b.w < 24 || b.h < 18) return null;
-          const big = b.w >= 40 && b.h >= 34;
-          return (
-            <text key={s.abbr} x={s.x} y={s.y + (big ? -1 : 4)} className={textClass(u)}>
-              {s.abbr}
-              {big ? (
-                <tspan x={s.x} dy={12} className="fc-map-ev">
+        <g aria-hidden="true">
+          {STATES.map((s) => {
+            const u = units[s.abbr];
+            const l = mapLabel(s.abbr, scale);
+            if (!u || !l) return null;
+            const at = LABEL_AT[s.abbr] ?? s;
+            const style = { fill: unitText(u), fontSize: l.fontSize };
+            return l.showEv ? (
+              <text key={s.abbr} x={at.x} y={at.y - 1} style={style}>
+                {s.abbr}
+                <tspan x={at.x} dy={l.evSize * 1.15} className="fc-map-ev" style={{ fontSize: l.evSize }}>
                   {u.ev}
                 </tspan>
-              ) : null}
-            </text>
-          );
-        })}
+              </text>
+            ) : (
+              <text key={s.abbr} x={at.x} y={at.y + l.fontSize * 0.35} style={style}>
+                {s.abbr}
+              </text>
+            );
+          })}
+        </g>
         {narrow ? null : (
           <>
-            {CALLOUTS.map((code, i) => (
-              <Tile key={code} label={`${code} ${units[code]?.ev ?? ""}`} y={CALLOUT_Y0 + i * STEP} u={units[code]} hatchId={hatchId} props={handlers(code)} textClass={textClass(units[code])} hover={hover?.code === code || open?.code === code} />
+            {CALLOUTS.map((code) => (
+              <Tile key={code} code={code} label={`${code} ${units[code]?.ev ?? ""}`} u={units[code]} hatchId={hatchId} props={markProps(code)} hover={hover?.code === code || open?.code === code} fontSize={tileFont(scale)} />
             ))}
-            <text x={BOX_X + BOX_W / 2} y={DIST_Y0 - 8} className="fc-map-note">
+            <text x={BOX_X + BOX_W / 2} y={DIST_Y0 - 8} className="fc-map-note" aria-hidden="true" style={{ fontSize: tileFont(scale) }}>
               Districts
             </text>
-            {DISTRICTS.map((code, i) => (
-              <Tile key={code} label={code} y={DIST_Y0 + i * STEP} u={units[code]} hatchId={hatchId} props={handlers(code)} textClass={textClass(units[code])} hover={hover?.code === code || open?.code === code} />
+            {DISTRICTS.map((code) => (
+              <Tile key={code} code={code} label={code} u={units[code]} hatchId={hatchId} props={markProps(code)} hover={hover?.code === code || open?.code === code} fontSize={tileFont(scale)} />
             ))}
           </>
         )}
+        {/* Keyboard focus ring, drawn last so no neighbor paints over it: a wide page-colored halo under an ink line. */}
+        {ringShape ? (
+          <g className="fcm-ring" aria-hidden="true">
+            <path d={ringShape.d} className="fcm-ring-outer" />
+            <path d={ringShape.d} className="fcm-ring-inner" />
+          </g>
+        ) : ringTile != null ? (
+          <g className="fcm-ring" aria-hidden="true">
+            <rect x={BOX_X - 1} y={ringTile - 1} width={BOX_W + 2} height={BOX_H + 2} rx={5} className="fcm-ring-outer" />
+            <rect x={BOX_X - 1} y={ringTile - 1} width={BOX_W + 2} height={BOX_H + 2} rx={5} className="fcm-ring-inner" />
+          </g>
+        ) : null}
       </svg>
       {narrow ? (
         <div className="fc-tapgrid">
@@ -194,23 +308,33 @@ export function ForecastMap({ units, sides, onSet }: Props) {
           <TapGroup title="Maine and Nebraska districts" codes={DISTRICTS} label={(c) => c} units={units} sides={sides} openCode={open?.code ?? null} onOpen={openFromClick} />
         </div>
       ) : null}
-      <div className="map-legend fc-legend" aria-hidden="true">
-        {RATINGS.map((r) => (
-          <span key={r} className="fc-legend-item">
-            <span className="fc-swatch" style={{ background: ratingFill(r) }} />
-            {r}
-          </span>
-        ))}
-        <span className="fc-legend-item">
-          <span className="fc-swatch hatch" style={{ background: "var(--D-3)" }} />
-          <span className="fc-swatch hatch" style={{ background: "var(--mid)" }} />
-          <span className="fc-swatch hatch" style={{ background: "var(--R-3)" }} />
+      <ul className="map-legend fc-legend fcm-legend" aria-label="Legend">
+        {RATINGS.map((r) => {
+          const ev = evByRating[r] ?? 0;
+          return (
+            <li key={r} className="fc-legend-item">
+              <span className="fc-swatch" style={{ background: ratingFill(r) }} aria-hidden="true" />
+              {q === undefined ? (
+                r
+              ) : (
+                <DrillLink to={{ kind: "f2028", sub: "ev", q: withParams(q, { rating: ratingParam(r), side: null }) }} aria-label={`${r}: ${ev} electoral votes. Open these states`}>
+                  {r} <span className="tabular fcm-legend-ev">{ev}</span>
+                </DrillLink>
+              )}
+            </li>
+          );
+        })}
+        <li className="fc-legend-item">
+          <span className="fc-swatch hatch" style={{ background: "var(--D-3)" }} aria-hidden="true" />
+          <span className="fc-swatch hatch" style={{ background: "var(--mid)" }} aria-hidden="true" />
+          <span className="fc-swatch hatch" style={{ background: "var(--R-3)" }} aria-hidden="true" />
           Your picks (hatched)
-        </span>
-      </div>
+        </li>
+      </ul>
       <p className="muted small fc-map-hint">
-        <strong>{narrow ? "Tap" : "Click"} a state to colour it</strong> Safe, Likely or Lean {sides.D.short}, Tossup, or Lean, Likely or Safe {sides.R.short}; "Use model" clears
-        your pick. Maine and Nebraska also award one vote per district ({narrow ? "buttons above" : "tiles at right"}).
+        <strong>{narrow ? "Tap" : "Click"} a state to give it a rating</strong>: Safe, Likely or Lean D ({sides.D.short}), Tossup, or Lean, Likely or Safe R (
+        {sides.R.short}). "Use model" clears your pick, and the dialog links to the state's page. Maine and Nebraska also award one vote per district (
+        {narrow ? "buttons above" : "tiles at right"}).
       </p>
       <Tooltip tip={hover && tipContent && !open ? { x: hover.x, y: hover.y, content: tipContent } : null} />
       {open && units[open.code] ? (
@@ -232,22 +356,24 @@ export function ForecastMap({ units, sides, onSet }: Props) {
 }
 
 type TileProps = {
+  code: string;
   label: string;
-  y: number;
   u: UnitProjection | undefined;
   hatchId: string;
-  props: Handlers;
-  textClass: string | undefined;
+  props: MarkProps;
   hover: boolean;
+  /** Type size in viewBox units (tileFont: at least 10.5 px rendered). */
+  fontSize: number;
 };
 
-function Tile({ label, y, u, hatchId, props, textClass, hover }: TileProps) {
+function Tile({ code, label, u, hatchId, props, hover, fontSize }: TileProps) {
   if (!u) return null;
+  const y = tileY(code) ?? 0;
   return (
     <g className={`fc-tile${hover ? " picked" : ""}`} {...props}>
       <rect x={BOX_X} y={y} width={BOX_W} height={BOX_H} rx={4} fill={unitFill(u)} />
       {u.override ? <rect x={BOX_X} y={y} width={BOX_W} height={BOX_H} rx={4} fill={`url(#${hatchId})`} pointerEvents="none" /> : null}
-      <text x={BOX_X + BOX_W / 2} y={y + 14} className={textClass}>
+      <text x={BOX_X + BOX_W / 2} y={y + BOX_H / 2 + fontSize * 0.36} style={{ fill: unitText(u), fontSize }}>
         {label}
       </text>
     </g>
@@ -264,7 +390,7 @@ type TapGroupProps = {
   onOpen: (code: string, e: MouseEvent<Element>) => void;
 };
 
-/** Phone-sized buttons for units too small to tap on the map: same colours and hatch, same colour picker. */
+/** Phone-sized buttons for units too small to tap on the map: same colors and hatch, same rating picker. */
 function TapGroup({ title, codes, label, units, sides, openCode, onOpen }: TapGroupProps) {
   return (
     <div className="fc-tapgroup" role="group" aria-label={title}>
@@ -277,9 +403,9 @@ function TapGroup({ title, codes, label, units, sides, openCode, onOpen }: TapGr
             <button
               key={code}
               type="button"
-              className={`fc-tap${strongFill(u) ? " strong" : ""}${u.override ? " hatch" : ""}`}
+              className={`fc-tap${u.override ? " hatch" : ""}`}
               style={unitSwatch(u)}
-              aria-label={unitFacts(u, sides)}
+              aria-label={`${unitFacts(u, sides)} Choose a rating.`}
               aria-haspopup="dialog"
               aria-expanded={openCode === code}
               onClick={(e) => onOpen(code, e)}

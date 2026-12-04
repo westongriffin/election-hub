@@ -33,13 +33,13 @@ export const FEC_SEARCH_URL = `https://api.open.fec.gov/v1/candidates/?api_key=$
 export const EXTERNAL_SOURCES = [
   {
     name: "VoteHub",
-    title: "VoteHub polling API: 2028 presidential primary polls (changes made: candidate and pollster names normalised, shares rounded to 0.1, one variant kept per poll, implausible end dates corrected, duplicates of Wikipedia polls removed)",
+    title: "VoteHub polling API: 2028 presidential primary polls (changes made: candidate and pollster names normalized, shares rounded to 0.1, one variant kept per poll, implausible end dates corrected, duplicates of Wikipedia polls removed)",
     url: "https://votehub.com/polls/api/",
     ...CC_BY,
   },
   {
     name: "PollCheck",
-    title: "PollCheck: 2028 presidential election polls, derived from Wikipedia (changes made: candidate and pollster names normalised, shares rounded to 0.1, rows without a source and duplicates of Wikipedia polls removed)",
+    title: "PollCheck: 2028 presidential election polls, derived from Wikipedia (changes made: candidate and pollster names normalized, shares rounded to 0.1, rows without a source and duplicates of Wikipedia polls removed)",
     url: "https://www.pollcheck.com/president-2028/",
     ...CC_BY_SA,
   },

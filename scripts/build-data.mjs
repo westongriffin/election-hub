@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { createRequire } from "node:module";
 import { readCsvObjects, num, STATES, ABBRS, abbrFromName, FIPS_TO_ABBR } from "./lib.mjs";
+import { titleCase } from "./names.mjs";
 
 const require = createRequire(import.meta.url);
 const XLSX = require("xlsx");
@@ -107,41 +108,8 @@ function normName(name) {
   return String(name || "").toUpperCase().replace(/[^A-Z0-9 ]/g, " ").replace(/\s+/g, " ").trim();
 }
 
-const SUFFIX = "JR\\.?|SR\\.?|II|III|IV";
-
-/** Source OCR errors ("H." read as "II") in the MEDSL House file. */
-const NAME_FIXES = new Map([
-  ["CHARLES II WILSON", "CHARLES H. WILSON"],
-  ["MILLICENT II FENWICK", "MILLICENT H. FENWICK"],
-]);
-
-function titleCase(name) {
-  const raw0 = String(name || "").trim().replace(/""/g, '"').replace(/\s+/g, " ");
-  const s = NAME_FIXES.get(raw0.toUpperCase()) ?? raw0;
-  // "LAST, FIRST M. JR" -> "First M. Last Jr."; "FIRST LAST, JR." -> "First Last Jr.";
-  // "LAST, JR., FIRST" -> "First Last Jr."
-  let n = s;
-  const m = s.match(/^([^,]+),\s*(.+)$/);
-  if (m && !/\//.test(s)) {
-    let first = m[2].trim();
-    let suffix = "";
-    const only = first.match(new RegExp(`^(${SUFFIX})$`, "i"));
-    const lead = first.match(new RegExp(`^(${SUFFIX})[\\s,]+(.+)$`, "i"));
-    const trail = first.match(new RegExp(`^(.*?)[\\s,]+(${SUFFIX})$`, "i"));
-    if (only) n = `${m[1]} ${only[1]}`;
-    else {
-      if (lead) [, suffix, first] = lead;
-      else if (trail) [, first, suffix] = trail;
-      n = `${first} ${m[1]}${suffix ? ` ${suffix}` : ""}`;
-    }
-  }
-  return n
-    .toLowerCase()
-    .replace(/\b([a-z])/g, (ch) => ch.toUpperCase())
-    .replace(/\bMc([a-z])/g, (_, ch) => `Mc${ch.toUpperCase()}`)
-    .replace(/\b(Ii|Iii|Iv)$/, (w) => w.toUpperCase()) // generational suffix only as the last word
-    .replace(/\b(Jr|Sr)\b\.?/g, (_, w) => `${w}.`);
-}
+// Name display (casing, source typo fixes, "LAST, FIRST" reordering) lives in scripts/names.mjs, shared with
+// scripts/build-races.mjs. titleCase(name, year, state) also applies the contest-specific typo fixes.
 
 /**
  * Collapse candidate lines (fusion tickets, multiple party labels) into candidates,
@@ -353,7 +321,7 @@ function loadHouse() {
       const deciding = ro && ro.top.length ? ro : t;
       if (!deciding.top.length) continue;
       let party = deciding.top[0].party;
-      let name = titleCase(deciding.top[0].name);
+      let name = titleCase(deciding.top[0].name, g.year, g.abbr);
       const margin = deciding.total ? Math.round(((deciding.top[0].votes - (deciding.top[1]?.votes ?? 0)) / deciding.total) * 1000) / 10 : null;
       if (ro) runoffs.push(`${g.abbr}-${d} ${g.year} -> ${party} ${name}`);
       const ov = HOUSE_WINNER_OVERRIDES.get(`${g.year}|${g.abbr}|${d}`);
@@ -692,9 +660,23 @@ function loadTurnout() {
       vepRate: num(r.VEP_TURNOUT_RATE),
     };
   };
-  for (const r of readCsvObjects(raw("uf", "Turnout_1980_2022_v1.2.csv"))) if (r.STATE_ABV) put(r.STATE_ABV, +r.YEAR, r);
-  for (const r of readCsvObjects(raw("uf", "Turnout_2024G_v0.4.csv"))) if (r.STATE_ABV && r.STATE_ABV !== "US") put(r.STATE_ABV, 2024, r);
-  for (const r of readCsvObjects(raw("uf", "Turnout_2026G_v0.1.csv"))) if (r.STATE_ABV && r.STATE_ABV !== "US") put(r.STATE_ABV, 2026, r);
+  // UF's own national row ("United States": no abbreviation in the 1980-2022 file, "US" in the later ones). Its VEP
+  // counts eligible voters overseas (3-5 million), so it is larger than the sum of the state VEPs; the national figures
+  // use it (see aggregate()).
+  const national = {};
+  const putUs = (year, r) => {
+    national[year] = { ballots: num(r.TOTAL_BALLOTS_COUNTED), vap: num(r.VAP), vep: num(r.VEP), vepRate: num(r.VEP_TURNOUT_RATE), overseas: num(r.ELIGIBLE_OVERSEAS) };
+  };
+  for (const r of readCsvObjects(raw("uf", "Turnout_1980_2022_v1.2.csv"))) {
+    if (r.STATE_ABV) put(r.STATE_ABV, +r.YEAR, r);
+    else if (/^united states$/i.test(String(r.STATE ?? "").trim())) putUs(+r.YEAR, r);
+  }
+  for (const [file, year] of [["Turnout_2024G_v0.4.csv", 2024], ["Turnout_2026G_v0.1.csv", 2026]])
+    for (const r of readCsvObjects(raw("uf", file))) {
+      if (r.STATE_ABV === "US" || /^united states$/i.test(String(r.STATE ?? "").trim())) putUs(year, r);
+      else if (r.STATE_ABV) put(r.STATE_ABV, year, r);
+    }
+  Object.defineProperty(out, "national", { value: national, enumerable: false });
   return out;
 }
 
@@ -1118,6 +1100,10 @@ function aggregate(year) {
   if (pres.states) cell.president = pres;
   if (sen.states) cell.senate = sen;
   if (hse.states) cell.house = hse;
+  // VAP and VEP: UF's national row (its VEP includes eligible voters overseas), not the sum of the states.
+  const nat = turnout.national?.[year];
+  if (nat?.vap) cell.vap = nat.vap;
+  if (nat?.vep) cell.vep = nat.vep;
   if (!cell.regStates) cell.reg = null;
   if (!cell.ballotsStates) cell.ballots = null;
   if (!cell.votersStates) cell.voters = null;
@@ -1126,14 +1112,19 @@ function aggregate(year) {
 const us = {};
 for (const y of YEARS) us[y] = aggregate(y);
 {
-  const vap = STATES.reduce((s, [a]) => s + (data[a][2026]?.vap ?? 0), 0);
-  const vep = STATES.reduce((s, [a]) => s + (data[a][2026]?.vep ?? 0), 0);
+  const nat = turnout.national?.[2026];
+  const vap = nat?.vap ?? STATES.reduce((s, [a]) => s + (data[a][2026]?.vap ?? 0), 0);
+  const vep = nat?.vep ?? STATES.reduce((s, [a]) => s + (data[a][2026]?.vep ?? 0), 0);
   if (vap) us[2026] = { vap, vep, pending: true };
 }
 
 // Sanity checks that would indicate a parsing regression.
 for (const y of YEARS) {
   const u = us[y];
+  const nat = turnout.national?.[y];
+  if (y >= 1980 && !nat?.vep) warn(`turnout ${y}: no UF national row; national VEP is the sum of the states`);
+  if (nat?.vepRate != null && u.voters && u.vep && Math.abs((u.voters / u.vep) * 100 - nat.vepRate) > 0.5)
+    warn(`turnout ${y}: national VEP rate ${((u.voters / u.vep) * 100).toFixed(2)}% differs from UF's ${nat.vepRate}%`);
   if (y % 4 === 0 && (!u.president || u.president.states < 51)) warn(`president ${y}: only ${u.president?.states ?? 0} states`);
   if (u.house && u.house.states < 50) warn(`house ${y}: only ${u.house.states} states`);
   if (u.senate && (u.senate.states < 30 || u.senate.states > 37)) warn(`senate ${y}: ${u.senate.states} states with a regular race`);

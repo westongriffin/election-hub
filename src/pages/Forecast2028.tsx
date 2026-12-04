@@ -1,10 +1,16 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import districtResults from "../data/district-results.json";
-import { stateCycle, usCycle } from "../lib/data";
-import { buildBaselines, decodeScenario, defaultMatchup, defaultScenario, encodeScenario, forecast, resolveMatchup } from "../lib/forecast/model";
-import type { Baseline, DistrictResults, PollsFile, Scenario, UnitCode } from "../lib/forecast/types";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties } from "react";
+import { forgetData, loadBaselines2028, loadPolls2028, useData, type DataState } from "../lib/fetchData";
+import { DataStatus } from "../components/ErrorBoundary";
+import { decodeScenario, defaultMatchup, defaultScenario, encodeScenario, resolveMatchup } from "../lib/forecast/model";
+import { useForecastRun } from "../lib/forecast/run";
+import type { PollsFile, Scenario, UnitCode } from "../lib/forecast/types";
 import { ELECTION_DAY } from "../lib/forecast/units";
-import { forecastQuery, isForecastHash, replaceForecastQuery } from "../lib/route";
+import { forecastQuery, replaceForecastQuery, useRouteSnapshot } from "../lib/route";
+import { nameSlug } from "../lib/links";
+import { TERMS } from "../lib/format";
+import { SIMS, baselinesFrom } from "../lib/f2028-main/forecastData";
+import { DrillLink } from "../components/DrillLink";
+import { SectionNav } from "../components/forecast/SectionNav";
 import { EvBar } from "../components/forecast/EvBar";
 import { ForecastMap } from "../components/forecast/ForecastMap";
 import { ScenarioPanel } from "../components/forecast/ScenarioPanel";
@@ -13,13 +19,19 @@ import { PollList } from "../components/forecast/PollList";
 import { NominationCards } from "../components/forecast/NominationCards";
 import { Methodology } from "../components/forecast/Methodology";
 import { Candidates } from "../components/forecast/Candidates";
+import { SharePanel } from "../components/forecast/SharePanel";
+import { More2028 } from "../components/forecast/More2028";
 import { rampStyle } from "../components/forecast/colors";
-import { fmtCheck, fmtDate, marginText, sidesOf, type Override } from "../components/forecast/shared";
+import { fmtCheck, fmtDate, isGeneric, marginText, sidesOf, type Override } from "../components/forecast/shared";
+import "../styles/f2028-main.css";
 
-const POLLS_URL = "./data/polls-2028.json";
-const SIMS = 10_000;
+const POLLS_PATH = "data/polls-2028.json";
+const BASELINES_PATH = "data/baselines-2028.json";
 /** Least time between two looks for a newer poll file when the tab is shown again. */
 const MIN_GAP_MS = 60 * 60_000;
+/** A recompute slower than this switches the sliders to debounced commits. */
+const SLOW_MS = 80;
+const RUN_OPTS = { sims: SIMS };
 
 /** Date and hour of an instant in Central time. */
 function central(d: Date): { date: string; hour: number } {
@@ -42,18 +54,6 @@ function dailyRefreshDue(f: PollsFile, now: Date): boolean {
 }
 /** Identifies one refresh of the poll file. */
 const stamp = (f: PollsFile) => `${f.checkedAt ?? ""}|${f.generatedAt}`;
-/** A recompute slower than this switches the sliders to debounced commits. */
-const SLOW_MS = 80;
-
-let baselineCache: Record<2020 | 2024, Baseline> | null = null;
-/** 2020 and 2024 two-party baselines from the certified returns, built once. */
-function baselines(): Record<2020 | 2024, Baseline> {
-  if (baselineCache) return baselineCache;
-  const dr = (p: { D: number; R: number } | undefined | null) => (p ? { D: p.D, R: p.R } : null);
-  const national = (y: 2020 | 2024) => dr(usCycle(y)?.president?.parties) ?? { D: 0, R: 0 };
-  baselineCache = buildBaselines((abbr, year) => dr(stateCycle(abbr, year)?.president?.parties), { 2020: national(2020), 2024: national(2024) }, districtResults as DistrictResults);
-  return baselineCache;
-}
 
 /**
  * The label of the matchup shown instead, when the link's m= names a pairing that is neither in the poll file nor
@@ -65,164 +65,155 @@ function lostMatchupNote(query: string, file: PollsFile, asOf: Date): string | n
   return defaultMatchup(file, asOf)?.label ?? "a generic Democrat against a generic Republican";
 }
 
-type Load = { status: "loading" } | { status: "error"; message: string } | { status: "ok"; file: PollsFile };
-
 type Props = { isDark: boolean; onToggleTheme: () => void };
 
-export function Forecast2028({ isDark, onToggleTheme }: Props) {
+export function Forecast2028({ isDark }: Props) {
+  const polls = useData(loadPolls2028, POLLS_PATH);
+  const baseState = useData(loadBaselines2028, BASELINES_PATH);
+  const baseFile = baseState.status === "ok" ? baseState.data : null;
+  // A newer poll file found after the tab was shown again (replaces the loaded one without a loading flash).
+  const [fresh, setFresh] = useState<PollsFile | null>(null);
+  const loaded = polls.status === "ok" && polls.data && Array.isArray(polls.data.matchups) ? polls.data : null;
+  const file = fresh ?? loaded;
   const [asOf, setAsOf] = useState(() => new Date());
-  const [load, setLoad] = useState<Load>({ status: "loading" });
   const [scenario, setScenario] = useState<Scenario | null>(null);
   const [slow, setSlow] = useState(false);
   const [lostMatchup, setLostMatchup] = useState<string | null>(null);
-  const file = load.status === "ok" ? load.file : null;
+  const snap = useRouteSnapshot();
+  /** The query this page last wrote to the address, so its own rewrite is not read back as a pasted link. */
+  const written = useRef<string | null>(null);
 
+  // A new poll file (first load or the daily refresh): read the scenario from the address against it.
   useEffect(() => {
-    document.title = "2028 Forecast · Election Hub";
-  }, []);
+    if (!file) return;
+    const now = new Date();
+    const q = forecastQuery(window.location.hash);
+    setAsOf(now);
+    setLostMatchup(lostMatchupNote(q, file, now));
+    setScenario(decodeScenario(q, file, now));
+  }, [file]);
 
-  // Load the poll file once. The polls refresh daily at 7 a.m. Central, so a page left open looks for the new file
-  // only when its tab is shown again after that day's refresh has come due (at most once an hour).
+  // The polls refresh daily at 7 a.m. Central, so a page left open looks for the new file only when its tab is shown
+  // again after that day's refresh has come due (at most once an hour).
   useEffect(() => {
+    if (!file) return;
     let alive = true;
-    let lastTry = 0;
-    let current: PollsFile | null = null;
-    const get = async (): Promise<PollsFile> => {
-      const res = await fetch(POLLS_URL, { cache: "no-cache" });
-      if (!res.ok) throw new Error(`The poll file could not be loaded (HTTP ${res.status}).`);
-      let f: PollsFile;
-      try {
-        f = (await res.json()) as PollsFile;
-      } catch {
-        throw new Error("The poll file is missing or is not valid JSON.");
-      }
-      if (!f || !Array.isArray(f.matchups)) throw new Error("The poll file is not in the expected format.");
-      return f;
-    };
-    const apply = (f: PollsFile) => {
-      const now = new Date();
-      const q = forecastQuery(window.location.hash);
-      current = f;
-      setAsOf(now);
-      setLoad({ status: "ok", file: f });
-      setLostMatchup(lostMatchupNote(q, f, now));
-      setScenario(decodeScenario(q, f, now));
-    };
-    const check = async () => {
-      if (Date.now() - lastTry < MIN_GAP_MS || !current || !dailyRefreshDue(current, new Date())) return;
+    let lastTry = Date.now();
+    const onVisible = async () => {
+      if (document.visibilityState !== "visible" || Date.now() - lastTry < MIN_GAP_MS || !dailyRefreshDue(file, new Date())) return;
       lastTry = Date.now();
-      try {
-        const f = await get();
-        if (!alive || !current) return;
-        if (stamp(f) !== stamp(current)) apply(f);
-      } catch {
-        // Keep showing the polls already loaded.
-      }
-    };
-    (async () => {
-      lastTry = Date.now();
-      try {
-        const f = await get();
-        if (alive) apply(f);
-      } catch (e) {
-        if (alive) setLoad({ status: "error", message: e instanceof Error ? e.message : String(e) });
-      }
-    })();
-    const onVisible = () => {
-      if (document.visibilityState === "visible") void check();
+      forgetData(POLLS_PATH);
+      const r = await loadPolls2028();
+      if (alive && r.status === "ok" && Array.isArray(r.data.matchups) && stamp(r.data) !== stamp(file)) setFresh(r.data);
+      // On failure keep showing the polls already loaded.
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
       document.removeEventListener("visibilitychange", onVisible);
     };
-  }, []);
+  }, [file]);
 
-  // A pasted or edited link: read the scenario from the hash again.
+  // A pasted or edited link, or an in-page link to another matchup: read the scenario from the address again.
   useEffect(() => {
-    if (!file) return;
-    const onHash = () => {
-      if (!isForecastHash(window.location.hash)) return;
-      const q = forecastQuery(window.location.hash);
-      setLostMatchup(lostMatchupNote(q, file, asOf));
-      setScenario(decodeScenario(q, file, asOf));
-    };
-    window.addEventListener("hashchange", onHash);
-    return () => window.removeEventListener("hashchange", onHash);
-  }, [file, asOf]);
+    if (!file || snap.route.page !== "f2028" || snap.route.sub !== "main") return;
+    const q = forecastQuery(snap.hash);
+    if (q === written.current) return;
+    setLostMatchup(lostMatchupNote(q, file, asOf));
+    setScenario(decodeScenario(q, file, asOf));
+    // asOf only changes together with the file.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [snap.hash, file]);
+
+  const q = file && scenario ? encodeScenario(scenario, file, asOf) : forecastQuery(snap.hash);
 
   // Keep the address shareable without adding history entries.
   useEffect(() => {
-    if (file && scenario) replaceForecastQuery(encodeScenario(scenario, file, asOf));
-  }, [file, scenario, asOf]);
+    if (!file || !scenario) return;
+    written.current = q;
+    replaceForecastQuery(q);
+  }, [file, scenario, q]);
 
-  const result = useMemo(() => {
-    if (!file || !scenario) return null;
-    const t0 = performance.now();
-    const fc = forecast(file, baselines(), scenario, asOf, { sims: SIMS });
-    return { fc, ms: performance.now() - t0 };
-  }, [file, scenario, asOf]);
+  // The 10,000 simulations run in a Web Worker (src/lib/forecast/run.ts); the previous map stays up while a pick or a
+  // slider change is simulated, so input never waits on the model.
+  const baselines = useMemo(() => (baseFile ? baselinesFrom(baseFile) : null), [baseFile]);
+  const run = useForecastRun(file, baselines, scenario, asOf, RUN_OPTS);
+  const result = run.fc ? { fc: run.fc, ms: run.ms } : null;
 
   useEffect(() => {
-    if (result && result.ms > SLOW_MS) setSlow(true);
-  }, [result]);
+    if (run.ms > SLOW_MS) setSlow(true);
+  }, [run.ms]);
 
   const setOverride = useCallback((code: UnitCode, o: Override | undefined) => setScenario((s) => (s ? { ...s, overrides: withOverride(s.overrides, code, o) } : s)), []);
 
   const fc = result?.fc ?? null;
   const sides = fc ? sidesOf(fc.matchup) : null;
   const unitsByCode = useMemo(() => (fc ? Object.fromEntries(fc.units.map((u) => [u.code, u])) : {}), [fc]);
-  const ramp = rampStyle(isDark);
+
+  // The EV bar sticks to the top of the window; the map card sticks just below it (wide screens), so measure it.
+  const evWrap = useRef<HTMLDivElement>(null);
+  const [evH, setEvH] = useState(110);
+  useLayoutEffect(() => {
+    const el = evWrap.current;
+    if (!el || typeof ResizeObserver === "undefined") return;
+    const ro = new ResizeObserver(() => setEvH(Math.round(el.getBoundingClientRect().height)));
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, [fc != null]);
+  const style = { ...rampStyle(isDark), "--fcm-ev-h": `${evH}px` } as CSSProperties;
+
+  // Loading, missing and failed files, in the site's standard wording.
+  const pollState: DataState<unknown> =
+    polls.status === "ok" && !loaded ? { status: "error", url: polls.url, message: "The poll file is not in the expected format." } : polls;
+  const checked = file ? (file.checkedAt ?? file.generatedAt) : null;
 
   return (
-    <div className="app fc-page" style={ramp}>
-      <header className="topbar">
-        <div className="brand">
-          <span className="brand-mark" aria-hidden="true" />
-          Election Hub
-        </div>
-        <nav className="crumbs" aria-label="Breadcrumb">
-          <a className="fc-navlink" href="#/us">
-            Past elections
-          </a>
-          <span aria-hidden="true">›</span>
-          <strong>2028 forecast</strong>
-        </nav>
-        <div className="topbar-right">
-          <button type="button" className="icon-btn" onClick={onToggleTheme} aria-label={isDark ? "Switch to light mode" : "Switch to dark mode"} title="Toggle theme">
-            {isDark ? "☀︎" : "☾"}
-          </button>
-        </div>
-      </header>
-
+    <div className="app fc-page fcm-page" style={style}>
+      <SectionNav current="main" q={q} />
       <div className="fc-title">
         <h1>
           2028 presidential forecast <span className="fc-badge">Early, hypothetical matchups</span>
         </h1>
         <p className="fc-caveat">
-          Unofficial scenario tool, not a prediction: there are no nominees yet, and polls this early have a weak record. Win chances describe this
-          model only.
+          Early and very uncertain: there are no nominees yet, and polls this far out have a weak record. Every number is a {TERMS.projection.toLowerCase()}, and
+          the win chances describe this model only.
         </p>
         <p className="muted small tabular">
-          {file ? `Polls checked daily at 7 a.m. Central, last ${fmtCheck(file.checkedAt ?? file.generatedAt)} · ` : ""}
+          {checked ? (
+            <>
+              Polls checked daily at 7 a.m. Central, last <DrillLink to={{ kind: "source", id: "wikipedia-polls" }}>{fmtCheck(checked)}</DrillLink> ·{" "}
+            </>
+          ) : null}
           {fc ? `${fc.daysToElection} days to Election Day, ${fmtDate(ELECTION_DAY)}` : `Election Day ${fmtDate(ELECTION_DAY)}`}
-          {fc ? ` · ${fc.matchup.label}${fc.matchup.estimate ? " (estimated, not yet polled)" : ""}` : ""}
+          {fc && sides ? (
+            <>
+              {" · "}
+              {isGeneric(sides.R) ? (
+                fc.matchup.label
+              ) : (
+                <>
+                  <DrillLink to={{ kind: "f2028candidate", slug: nameSlug(sides.R.name), q }}>{sides.R.name}</DrillLink> vs.{" "}
+                  <DrillLink to={{ kind: "f2028candidate", slug: nameSlug(sides.D.name), q }}>{sides.D.name}</DrillLink>
+                  {sides.I ? (
+                    <>
+                      {" "}
+                      vs. <DrillLink to={{ kind: "f2028candidate", slug: nameSlug(sides.I.name), q }}>{sides.I.name}</DrillLink>
+                    </>
+                  ) : null}
+                </>
+              )}
+              {fc.matchup.estimate ? " (estimated, not yet polled)" : ""}
+            </>
+          ) : null}
         </p>
       </div>
 
-      {load.status === "loading" ? (
-        <div className="card fc-state" role="status">
-          Loading the latest 2028 polls…
-        </div>
-      ) : load.status === "error" ? (
-        <div className="card fc-state fc-error" role="alert">
-          <h2>The 2028 polls could not be loaded</h2>
-          <p>{load.message}</p>
-          <p className="muted small">
-            The page reads <code>{POLLS_URL.slice(2)}</code>, which the data script writes. Try reloading, or go back to the{" "}
-            <a href="#/us">past elections</a>.
-          </p>
-        </div>
+      <DataStatus state={pollState} what="the 2028 polls" retry={polls.retry} />
+      {polls.status === "ok" ? <DataStatus state={baseState} what="the 2020 and 2024 baseline results" retry={baseState.retry} /> : null}
+      {polls.status === "error" || polls.status === "missing" ? (
+        <p className="muted small">
+          The forecast needs the poll file, which the daily data update writes. Meanwhile, see <DrillLink to={{ kind: "office", office: "president" }}>past presidential results</DrillLink>.
+        </p>
       ) : null}
 
       {fc && sides && scenario && file ? (
@@ -235,20 +226,23 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
               </button>
             </div>
           ) : null}
-          <EvBar fc={fc} sides={sides} />
+          <div ref={evWrap} className="fcm-evwrap">
+            <EvBar fc={fc} sides={sides} q={q} />
+          </div>
           {file.matchups.length === 0 ? (
             <p className="card fc-state small">The poll file has no 2028 matchups yet, so the map shows a generic Democrat against a generic Republican on the 2024 map.</p>
           ) : null}
-          <div className="grid fc-grid">
+          <div className="grid fc-grid fcm-top">
             <div className="card span-8 fc-map-card">
               <div className="card-head">
                 <h2>Electoral map</h2>
                 <p>
                   {fc.matchup.label}
-                  {fc.matchup.estimate ? (scenario.base === "polls" ? " (estimated)" : " (unpolled)") : ""} · popular vote {marginText(fc.nationalMargin, sides)}
+                  {fc.matchup.estimate ? (scenario.base === "polls" ? " (estimated)" : " (unpolled)") : ""} · popular vote{" "}
+                  <DrillLink to={{ kind: "f2028", sub: "national", q }}>{marginText(fc.nationalMargin, sides)}</DrillLink>
                 </p>
               </div>
-              <ForecastMap units={unitsByCode} sides={sides} onSet={setOverride} />
+              <ForecastMap units={unitsByCode} sides={sides} onSet={setOverride} q={q} />
             </div>
 
             <div className="card span-4">
@@ -266,26 +260,35 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
                 onReset={() => setScenario(defaultScenario(file, asOf))}
               />
             </div>
+          </div>
 
-            <div className="card span-12">
+          {/* A separate grid, so the sticky map card stops at the end of its own row. */}
+          <div className="grid fc-grid fcm-rest">
+            <div className="card span-12" id="fc-projections">
               <div className="card-head">
-                <h2>Projections by state</h2>
-                <p>Most {sides.D.short} to most {sides.R.short}. Change a pick here or on the map.</p>
+                <h2>{TERMS.projection} by state</h2>
+                <p>
+                  Most {sides.D.short} to most {sides.R.short}. Change a pick here or on the map; each name and number opens that state's page.
+                </p>
               </div>
-              <ProjectionTable units={fc.units} sides={sides} tippingPoint={fc.tippingPoint} onSet={setOverride} />
+              <ProjectionTable units={fc.units} sides={sides} tippingPoint={fc.tippingPoint} onSet={setOverride} q={q} />
             </div>
+
+            <More2028 fc={fc} sides={sides} q={q} />
+
+            <SharePanel fc={fc} sides={sides} scenario={scenario} asOf={asOf} q={q} isDark={isDark} />
 
             <div className="card span-12">
               <div className="card-head">
                 <h2>Polls · {fc.matchup.label}</h2>
                 <p>Newest first</p>
               </div>
-              <PollList matchup={fc.matchup} national={fc.national} sides={sides} asOf={asOf} />
+              <PollList matchup={fc.matchup} national={fc.national} sides={sides} asOf={asOf} q={q} />
             </div>
 
-            <NominationCards file={file} asOf={asOf} />
-            <Candidates file={file} />
-            <Methodology file={file} />
+            <NominationCards file={file} asOf={asOf} q={q} />
+            <Candidates file={file} q={q} />
+            <Methodology file={file} baselinesAsOf={baseFile?.generatedAt ?? null} />
           </div>
         </>
       ) : null}

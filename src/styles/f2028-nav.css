@@ -1,0 +1,55 @@
+/* The 2028 section navigation (src/components/forecast/SectionNav.tsx), on every 2028 page. */
+.f2n {
+  margin: 0 0 12px;
+  /* A grid or flex child of the page: never wider than the page (the phone row scrolls inside itself). */
+  min-width: 0;
+  max-width: 100%;
+}
+.f2n ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 6px;
+}
+.f2n .f2n-item {
+  display: inline-flex;
+  align-items: center;
+  min-height: 32px;
+  padding: 0 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-size: 13.5px;
+  line-height: 1.2;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.f2n a.f2n-item:hover {
+  background: var(--surface-2);
+}
+.f2n a.f2n-item:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.f2n .f2n-item[aria-current="page"] {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+  font-weight: 650;
+}
+/* Phones: one row that scrolls sideways instead of five rows of pills above the page. */
+@media (max-width: 600px) {
+  .f2n ul {
+    flex-wrap: nowrap;
+    max-width: 100%;
+    overflow-x: auto;
+    padding: 2px 2px 6px;
+    scrollbar-width: thin;
+  }
+  .f2n li {
+    flex: none;
+  }
+}

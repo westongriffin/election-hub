@@ -1,0 +1,1295 @@
+/* Race and district pages (src/pages/RacePage.tsx, src/pages/DistrictPage.tsx, src/components/race/*).
+   Prefix: rc-. Uses the site's colour variables only; secondary text uses --ink-2 (AA on every surface). */
+
+.rc-page {
+  --rc-gap: 16px;
+  --rc-cat1: #0f7f82;
+  --rc-cat2: #c25e00;
+  --rc-cat3: #7a4fd0;
+  --rc-cat4: #6f7a12;
+  --rc-yes: #1d7f4f;
+  --rc-no: #b5482a;
+  display: grid;
+  gap: var(--rc-gap);
+}
+:root[data-theme="dark"] .rc-page {
+  --rc-cat1: #35b8bb;
+  --rc-cat2: #f08c3a;
+  --rc-cat3: #a98bf0;
+  --rc-cat4: #b2bf45;
+  --rc-yes: #3fbf80;
+  --rc-no: #e8794f;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .rc-page {
+    --rc-cat1: #35b8bb;
+    --rc-cat2: #f08c3a;
+    --rc-cat3: #a98bf0;
+    --rc-cat4: #b2bf45;
+    --rc-yes: #3fbf80;
+    --rc-no: #e8794f;
+  }
+}
+.rc-page.eh-page h1 {
+  margin-bottom: 0;
+}
+.rc-page > * {
+  min-width: 0;
+}
+
+/* ---- Header ---- */
+.rc-head {
+  display: grid;
+  gap: 8px;
+}
+.rc-kicker {
+  color: var(--ink-2);
+  font-size: 14px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+  align-items: baseline;
+}
+.rc-kicker [aria-hidden="true"] {
+  color: var(--ink-2);
+}
+.rc-head h1 {
+  font-size: clamp(21px, 2.6vw, 28px);
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.rc-h1-sub {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+.rc-lede {
+  color: var(--ink-2);
+  max-width: 72ch;
+}
+.rc-badges {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.rc-badge {
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  color: var(--ink);
+  font-size: 13px;
+  font-weight: 550;
+  white-space: nowrap;
+}
+.rc-badge-wide {
+  white-space: normal;
+  max-width: 100%;
+}
+.rc-badge-warn {
+  border-color: color-mix(in srgb, var(--L) 70%, var(--border));
+  background: color-mix(in srgb, var(--L) 16%, var(--surface));
+}
+
+/* ---- Key facts ---- */
+.rc-facts {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 13rem), 1fr));
+  margin: 0;
+}
+.rc-fact {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 16px;
+  display: grid;
+  gap: 2px;
+  align-content: start;
+  min-width: 0;
+}
+.rc-fact dt {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rc-fact dd {
+  margin: 0;
+}
+.rc-fact-main {
+  font-size: 19px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.3;
+  overflow-wrap: anywhere;
+}
+.rc-fact-sub {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+
+/* ---- Cards ---- */
+.rc-card {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.rc-card > h2,
+.rc-card-head h2 {
+  font-size: 17px;
+}
+.rc-card-head {
+  display: grid;
+  gap: 2px;
+}
+.rc-sub {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.rc-note {
+  color: var(--ink-2);
+  font-size: 14px;
+  max-width: 78ch;
+}
+.rc-note-strong {
+  max-width: 78ch;
+}
+.rc-notes-list {
+  margin: 0;
+  padding-left: 1.2em;
+  color: var(--ink-2);
+  font-size: 13.5px;
+  display: grid;
+  gap: 4px;
+}
+.rc-h3 {
+  font-size: 15px;
+  margin-top: 4px;
+}
+.rc-details summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 600;
+  font-size: 14px;
+  min-height: 32px;
+  display: list-item;
+  padding: 4px 0;
+}
+.rc-details p {
+  color: var(--ink-2);
+  font-size: 13.5px;
+  max-width: 90ch;
+  margin-top: 6px;
+}
+.rc-dim {
+  color: var(--ink-2);
+}
+.rc-break {
+  overflow-wrap: anywhere;
+}
+
+/* ---- Tables that scroll sideways ---- */
+.rc-scroll {
+  min-width: 0;
+}
+.rc-scroll-box {
+  position: relative;
+}
+.rc-scroll-inner {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  border-radius: 6px;
+}
+.rc-scroll-inner:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rc-scroll-box::before,
+.rc-scroll-box::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 28px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 3;
+}
+.rc-scroll-box::before {
+  left: 0;
+  background: linear-gradient(to right, var(--surface), transparent);
+  border-left: 2px solid var(--axis);
+}
+.rc-scroll-box::after {
+  right: 0;
+  background: linear-gradient(to left, var(--surface), transparent);
+  border-right: 2px solid var(--axis);
+}
+.rc-scroll.not-start .rc-scroll-box::before,
+.rc-scroll.not-end .rc-scroll-box::after {
+  opacity: 1;
+}
+/* A sticky first column already marks the left edge. */
+.rc-scroll:has(.rc-sticky) .rc-scroll-box::before {
+  display: none;
+}
+.rc-scroll-hint {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  margin-top: 6px;
+  text-align: right;
+}
+
+/* ---- Tables ---- */
+.rc-table {
+  width: 100%;
+  font-size: 14px;
+}
+.rc-table th,
+.rc-table td {
+  padding: 8px 10px;
+  vertical-align: middle;
+}
+.rc-table thead th {
+  font-size: 13px;
+  color: var(--ink-2);
+  border-bottom: 1px solid var(--axis);
+}
+.rc-table tbody th,
+.rc-table tfoot th {
+  position: static;
+  color: var(--ink);
+  font-weight: 500;
+  text-align: left;
+  background: transparent;
+}
+.rc-table tfoot th,
+.rc-table tfoot td {
+  font-weight: 650;
+  border-top: 1px solid var(--axis);
+  border-bottom: none;
+}
+.rc-table .rc-num {
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.rc-table .rc-td-left {
+  text-align: left;
+  white-space: normal;
+  min-width: 12rem;
+}
+.rc-cell-sub {
+  display: block;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 400;
+}
+.rc-table tbody .rc-row-here > * {
+  background: color-mix(in srgb, var(--accent) 9%, var(--surface));
+}
+.rc-row-here > th:first-child {
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+/* Candidate table */
+.rc-cands {
+  max-width: 62rem;
+}
+.rc-cand-cell {
+  white-space: normal !important;
+  min-width: 13rem;
+}
+.rc-cand-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 4px 8px;
+}
+.rc-cand-name {
+  font-weight: 600;
+  overflow-wrap: anywhere;
+}
+.rc-row-win .rc-cand-name {
+  font-weight: 700;
+}
+/* The row a link pointed at (#/race/<id>?cand=<key>). */
+.rc-cands tr.rc-row-target > * {
+  background: var(--surface-2);
+}
+.rc-cands tr.rc-row-target > th {
+  box-shadow: inset 4px 0 0 var(--ink);
+}
+.rc-cands tr.rc-row-target {
+  scroll-margin-block: 80px;
+}
+.rc-chip {
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  margin-right: 2px;
+  vertical-align: baseline;
+  box-shadow: 0 0 0 1px var(--border);
+}
+.rc-cand-party {
+  display: block;
+  color: var(--ink-2);
+  font-size: 13px;
+  margin: 2px 0 0 20px;
+}
+.rc-cand-lines {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  color: var(--ink-2);
+  font-size: 12.5px;
+  margin: 2px 0 0 20px;
+}
+.rc-mark {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  white-space: nowrap;
+  margin-left: 4px;
+}
+.rc-mark-win {
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.rc-mark-adv {
+  border-style: dashed;
+  border-color: color-mix(in srgb, var(--ink) 45%, transparent);
+}
+.rc-mark-here {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: var(--surface);
+}
+.rc-share {
+  display: grid;
+  grid-template-columns: 4.2em minmax(60px, 1fr);
+  align-items: center;
+  gap: 10px;
+}
+.rc-col-share {
+  width: 45%;
+  min-width: 10rem;
+}
+.rc-bar {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--surface-2);
+  box-shadow: inset 0 0 0 1px var(--border);
+  overflow: hidden;
+  position: relative;
+}
+.rc-bar::after {
+  /* the 50% line */
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--axis);
+}
+.rc-bar-fill {
+  display: block;
+  height: 100%;
+  border-radius: 3px 0 0 3px;
+}
+.rc-bar-fill.rc-yes {
+  background: var(--rc-yes);
+}
+.rc-bar-fill.rc-no {
+  background: var(--rc-no);
+}
+
+/* Winners inline */
+.rc-winners {
+  display: inline;
+}
+.rc-winner {
+  white-space: normal;
+}
+.rc-winner .rc-chip,
+.rc-fact .rc-chip {
+  margin-right: 6px;
+}
+
+/* ---- Electoral votes ---- */
+.rc-ev-line {
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-ev-label {
+  font-weight: 650;
+}
+.rc-ev-note {
+  color: var(--ink-2);
+}
+.rc-tiles svg {
+  display: block;
+  width: 100%;
+  max-width: 640px;
+  height: auto;
+}
+.rc-tile {
+  stroke: var(--surface);
+  stroke-width: 0.02;
+}
+.rc-tile-D {
+  fill: var(--D);
+}
+.rc-tile-R {
+  fill: var(--R);
+}
+.rc-tile-O {
+  fill: var(--O);
+}
+.rc-tile-code,
+.rc-tile-ev {
+  fill: #0b0b0b;
+  text-anchor: middle;
+  font-weight: 700;
+  pointer-events: none;
+}
+.rc-tile-code {
+  font-size: 0.3px;
+}
+.rc-tile-ev {
+  font-size: 0.24px;
+  font-weight: 600;
+}
+.rc-tiles a:hover .rc-tile {
+  stroke: var(--ink);
+  stroke-width: 0.05;
+}
+
+/* ---- County map ---- */
+.rc-county-body {
+  display: grid;
+  gap: 14px;
+}
+.rc-map {
+  margin: 0;
+  display: grid;
+  gap: 8px;
+}
+.rc-map svg {
+  display: block;
+  width: 100%;
+  max-width: 760px;
+  height: auto;
+  max-height: 70vh;
+}
+.rc-county {
+  stroke: var(--surface);
+  stroke-width: 0.6;
+  vector-effect: non-scaling-stroke;
+}
+.rc-map a:hover .rc-county {
+  stroke: var(--ink);
+}
+.rc-map-borders {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 1.2;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.rc-map-hover {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+  filter: drop-shadow(0 0 1px var(--surface));
+}
+.rc-hatch-bg {
+  fill: var(--surface-2);
+}
+.rc-hatch-line {
+  stroke: var(--axis);
+  stroke-width: 2;
+}
+.rc-map-readout {
+  min-height: 2.9em;
+  font-size: 13.5px;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+
+/* Fills: hue = who leads, strength = size of the lead (rises with the lead in both themes). */
+.rc-f-D {
+  fill: var(--D);
+  background: var(--D);
+}
+.rc-f-R {
+  fill: var(--R);
+  background: var(--R);
+}
+.rc-f-G {
+  fill: var(--G);
+  background: var(--G);
+}
+.rc-f-L {
+  fill: var(--L);
+  background: var(--L);
+}
+.rc-f-I {
+  fill: var(--I);
+  background: var(--I);
+}
+.rc-f-O {
+  fill: var(--O);
+  background: var(--O);
+}
+.rc-f-c1 {
+  fill: var(--rc-cat1);
+  background: var(--rc-cat1);
+}
+.rc-f-c2 {
+  fill: var(--rc-cat2);
+  background: var(--rc-cat2);
+}
+.rc-f-c3 {
+  fill: var(--rc-cat3);
+  background: var(--rc-cat3);
+}
+.rc-f-c4 {
+  fill: var(--rc-cat4);
+  background: var(--rc-cat4);
+}
+.rc-f-yes {
+  fill: var(--rc-yes);
+  background: var(--rc-yes);
+}
+.rc-f-no {
+  fill: var(--rc-no);
+  background: var(--rc-no);
+}
+.rc-f-tie {
+  fill: var(--ink-2);
+  fill-opacity: 0.45;
+  background: color-mix(in srgb, var(--ink-2) 45%, transparent);
+}
+path.rc-s1 {
+  fill-opacity: 0.3;
+}
+path.rc-s2 {
+  fill-opacity: 0.52;
+}
+path.rc-s3 {
+  fill-opacity: 0.75;
+}
+path.rc-s4 {
+  fill-opacity: 1;
+}
+i.rc-s1 {
+  opacity: 0.3;
+}
+i.rc-s2 {
+  opacity: 0.52;
+}
+i.rc-s3 {
+  opacity: 0.75;
+}
+i.rc-s4 {
+  opacity: 1;
+}
+
+.rc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  font-size: 13px;
+  color: var(--ink);
+}
+.rc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.rc-legend-steps {
+  color: var(--ink-2);
+  white-space: normal;
+}
+.rc-legend-ramp {
+  display: inline-flex;
+  border-radius: 3px;
+  overflow: hidden;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.rc-legend-ramp i {
+  display: block;
+  width: 14px;
+  height: 12px;
+}
+.rc-legend-sw {
+  display: inline-block;
+  width: 14px;
+  height: 12px;
+  border-radius: 2px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+
+/* County table */
+.rc-county-table th.rc-sticky {
+  position: sticky;
+  left: 0;
+  z-index: 2;
+  background: var(--surface);
+  white-space: normal;
+  min-width: 8.5rem;
+  max-width: 12rem;
+  box-shadow: 1px 0 0 var(--grid);
+}
+.rc-county-table thead th.rc-sticky {
+  z-index: 3;
+}
+.rc-county-table td {
+  line-height: 1.3;
+}
+.rc-lead-cell > a.dl {
+  font-weight: 700;
+}
+.rc-sort {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  border-radius: 4px;
+  white-space: nowrap;
+  text-align: inherit;
+}
+.rc-sort:hover {
+  color: var(--ink);
+}
+.rc-sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 1px;
+}
+.rc-sort-mark {
+  color: var(--ink-2);
+  font-size: 0.85em;
+}
+
+@media (min-width: 1100px) {
+  .rc-county-wide {
+    display: grid;
+    grid-template-columns: minmax(300px, 4fr) minmax(0, 7fr);
+    gap: 20px;
+    align-items: start;
+  }
+  .rc-county-wide .rc-map {
+    position: sticky;
+    top: 12px;
+  }
+  .rc-county-wide .rc-scroll-inner {
+    max-height: 78vh;
+    overflow-y: auto;
+  }
+  .rc-county-wide .rc-county-table th,
+  .rc-county-wide .rc-county-table td {
+    padding: 7px 7px;
+    font-size: 13.5px;
+  }
+  .rc-county-wide .rc-county-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 2;
+    background: var(--surface);
+  }
+  .rc-county-wide .rc-county-table thead th.rc-sticky {
+    z-index: 4;
+  }
+}
+
+/* ---- Previous / next ---- */
+.rc-nav {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 10px;
+}
+.rc-nav-card {
+  display: grid;
+  gap: 2px;
+  padding: 10px 14px;
+  min-height: 44px;
+  border-radius: 10px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink);
+  text-decoration: none;
+}
+a.rc-nav-card.dl {
+  text-decoration: none;
+}
+a.rc-nav-card:hover {
+  border-color: var(--accent);
+}
+a.rc-nav-card:hover .rc-nav-main {
+  text-decoration: underline;
+  text-decoration-color: var(--accent);
+}
+.rc-nav-next {
+  text-align: right;
+}
+.rc-nav-card.is-empty {
+  background: transparent;
+  border-style: dashed;
+}
+.rc-nav-kicker {
+  color: var(--ink-2);
+  font-size: 13px;
+  font-weight: 600;
+}
+.rc-nav-main {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.rc-nav-sub {
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-page .rc-card > .rc-nav {
+  margin-bottom: 2px;
+}
+
+/* ---- Other stages ---- */
+.rc-stage-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.rc-stage-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  align-items: baseline;
+  padding: 7px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.rc-stage-list li:last-child {
+  border-bottom: 0;
+}
+.rc-stage-link {
+  font-weight: 650;
+}
+.rc-stage-meta {
+  color: var(--ink-2);
+  font-size: 14px;
+}
+
+/* ---- Ballot measures ---- */
+.rc-measure-result {
+  font-size: 22px;
+  font-weight: 700;
+}
+.rc-measure-result.is-pass::before {
+  content: "✓ ";
+}
+.rc-measure-result.is-fail::before {
+  content: "✕ ";
+}
+.rc-yesno {
+  position: relative;
+  display: flex;
+  height: 22px;
+  border-radius: 6px;
+  overflow: hidden;
+  max-width: 44rem;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.rc-yesno .rc-yes {
+  background: var(--rc-yes);
+}
+.rc-yesno .rc-no {
+  background: var(--rc-no);
+}
+.rc-yesno-half {
+  position: absolute;
+  left: 50%;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--ink);
+}
+.rc-yesno-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 28px;
+  margin: 0;
+  font-variant-numeric: tabular-nums;
+}
+.rc-yesno-legend div {
+  display: flex;
+  gap: 8px;
+  align-items: baseline;
+}
+.rc-yesno-legend dt {
+  font-weight: 700;
+}
+.rc-yesno-legend dt::before {
+  content: "";
+  display: inline-block;
+  width: 10px;
+  height: 10px;
+  border-radius: 2px;
+  margin-right: 6px;
+}
+.rc-yesno-legend div:first-child dt::before {
+  background: var(--rc-yes);
+}
+.rc-yesno-legend div:last-child dt::before {
+  background: var(--rc-no);
+}
+.rc-yesno-legend dd {
+  margin: 0;
+}
+
+/* ---- Related links ---- */
+.rc-more {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+  font-size: 14.5px;
+}
+
+/* ---- Source ---- */
+.rc-source-facts {
+  display: grid;
+  grid-template-columns: max-content minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  font-size: 14px;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--grid);
+}
+.rc-source-facts:last-of-type {
+  border-bottom: 0;
+  padding-bottom: 0;
+}
+.rc-source-facts dt {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.rc-source-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+.rc-source-pub {
+  color: var(--ink-2);
+}
+.rc-coverage {
+  border-top: 1px solid var(--grid);
+  padding-top: 10px;
+}
+
+/* ---- District page ---- */
+.rc-era-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+}
+.rc-era-label {
+  font-weight: 650;
+  font-size: 14px;
+}
+.rc-era-nav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+a.rc-era.dl {
+  display: inline-grid;
+  justify-items: center;
+  min-height: 40px;
+  padding: 4px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  text-decoration: none;
+  font-weight: 650;
+  font-size: 14px;
+  line-height: 1.2;
+}
+a.rc-era.dl:hover {
+  border-color: var(--accent);
+}
+a.rc-era.is-on {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+.rc-era-years {
+  font-size: 12px;
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+  opacity: 0.85;
+}
+.rc-timeline {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+}
+a.rc-tl-item.dl {
+  display: grid;
+  justify-items: center;
+  gap: 2px;
+  min-width: 40px;
+  min-height: 44px;
+  padding: 0 2px 2px;
+  border-radius: 6px;
+  text-decoration: none;
+  font-variant-numeric: tabular-nums;
+}
+a.rc-tl-item.dl:hover {
+  background: var(--surface-2);
+}
+.rc-tl-bar {
+  display: block;
+  width: 100%;
+  height: 14px;
+  border-radius: 4px 4px 2px 2px;
+}
+.rc-tl-year {
+  font-size: 12.5px;
+  font-weight: 600;
+}
+.rc-tl-party {
+  font-size: 11.5px;
+  color: var(--ink-2);
+  line-height: 1;
+}
+.rc-tl-key {
+  font-size: 12.5px;
+}
+.rc-chips {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+a.rc-chip-link.dl {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 2px 10px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  text-decoration: none;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+a.rc-chip-link.dl:hover {
+  border-color: var(--accent);
+}
+a.rc-chip-link.is-on {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+/* ---- Focus (every interactive element) ---- */
+.rc-page a:focus-visible,
+.rc-page button:focus-visible,
+.rc-page summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- Touch: 40px targets ---- */
+@media (pointer: coarse) {
+  .rc-table a.dl,
+  .rc-stage-list a.dl,
+  .rc-more a,
+  .rc-kicker a,
+  .rc-source-facts a,
+  .rc-fact a.dl,
+  .rc-sort {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .rc-cell-sub {
+    margin-top: -6px;
+  }
+  a.rc-chip-link.dl {
+    min-height: 40px;
+  }
+  .rc-details summary {
+    min-height: 40px;
+  }
+}
+
+/* ---- Phones ---- */
+@media (max-width: 600px) {
+  .rc-page {
+    --rc-gap: 12px;
+  }
+  .rc-page .card {
+    padding: 14px 12px;
+  }
+  .rc-table th,
+  .rc-table td {
+    padding: 7px 6px;
+  }
+  .rc-cand-cell {
+    min-width: 9.5rem;
+  }
+  .rc-col-share {
+    min-width: 7.5rem;
+    width: auto;
+  }
+  .rc-share {
+    grid-template-columns: 1fr;
+    gap: 4px;
+    justify-items: end;
+  }
+  .rc-share .rc-bar {
+    width: 100%;
+  }
+  .rc-cand-party,
+  .rc-cand-lines {
+    margin-left: 0;
+  }
+  .rc-nav-next {
+    text-align: left;
+  }
+  .rc-source-facts {
+    grid-template-columns: 1fr;
+    gap: 0 0;
+  }
+  .rc-source-facts dd {
+    margin-bottom: 6px;
+  }
+  .rc-fact-main {
+    font-size: 17px;
+  }
+}
+
+/* "Show all candidates" row */
+.rc-more-row th {
+  text-align: left;
+  padding-top: 10px;
+  padding-bottom: 10px;
+}
+.rc-toggle {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 14px;
+  min-height: 40px;
+  white-space: normal;
+  text-align: left;
+}
+.rc-toggle:hover {
+  border-color: var(--accent);
+}
+
+/* Grid children never grow past the card (wide tables scroll inside their own box). */
+.rc-page,
+.rc-card,
+.rc-county-body {
+  grid-template-columns: minmax(0, 1fr);
+}
+.rc-card > *,
+.rc-county-wide > *,
+.rc-county-body > * {
+  min-width: 0;
+}
+.rc-sticky-btn {
+  position: sticky;
+  left: 0;
+}
+.rc-cand-name .rc-chip {
+  margin-right: 8px;
+}
+@media (max-width: 600px) {
+  .rc-facts {
+    grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+    gap: 8px;
+  }
+  .rc-fact {
+    padding: 10px 12px;
+  }
+  .rc-cand-cell {
+    min-width: 0;
+  }
+  .rc-cands .rc-col-share {
+    min-width: 5.5rem;
+  }
+  .rc-share {
+    grid-template-columns: 1fr;
+  }
+  .rc-cand-line .rc-mark {
+    margin-left: 0;
+  }
+  .rc-county-table th.rc-sticky {
+    min-width: 6.5rem;
+  }
+}
+@media (max-width: 600px) {
+  .rc-table .rc-td-left {
+    min-width: 8rem;
+  }
+}
+.rc-covers {
+  font-size: 14px;
+  max-width: 90ch;
+}
+
+/* ---- Review fixes (drill links, phones) ---- */
+/* A number and its share under it, both inside one link. */
+.rc-table a.rc-num-stack {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+}
+.rc-num-stack .rc-cell-sub {
+  margin-top: 0;
+}
+/* A count that filters the county table ("led in 13"): looks like the linked numbers around it. */
+.rc-linkbtn {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 55%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+  font-variant-numeric: tabular-nums;
+}
+.rc-linkbtn:hover {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent);
+}
+.rc-linkbtn[aria-pressed="true"] {
+  font-weight: 700;
+  text-decoration-style: solid;
+}
+.rc-linkbtn:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.rc-county-filter {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 10px;
+}
+/* Row headers wrap (long state notes, "This page" pills) instead of widening the first column past the card. */
+.rc-table tbody th,
+.rc-table tfoot th {
+  white-space: normal;
+}
+.rc-table .rc-cell-sub {
+  white-space: normal;
+  overflow-wrap: break-word;
+}
+.rc-table tbody th > a.dl {
+  overflow-wrap: break-word;
+}
+/* The "Show all … lines" button sits under the candidate table, outside the scroller, and wraps. */
+.rc-more-below {
+  margin: 10px 0 0;
+}
+.rc-more-below .rc-toggle {
+  max-width: 100%;
+}
+/* Scroll hint above the table, where it is seen before the rows. */
+.rc-scroll-hint-top {
+  margin: 0 0 6px;
+}
+@media (max-width: 600px) {
+  /* Electoral-vote notes ("Maine's 2nd district elector voted for…") would make the State column wider than the card. */
+  .rc-table tbody th .rc-cell-sub {
+    max-width: 11rem;
+  }
+  .rc-cands thead th {
+    white-space: normal;
+  }
+  .rc-cands .rc-cand-cell {
+    min-width: 7.5rem;
+  }
+}
+@media (max-width: 420px) {
+  /* Candidates: drop the share bar so names, votes, share and electoral votes fit a phone. */
+  .rc-cands .rc-share .rc-bar {
+    display: none;
+  }
+  .rc-cands .rc-col-share {
+    min-width: 0;
+  }
+  .rc-cands th,
+  .rc-cands td {
+    padding-left: 4px;
+    padding-right: 4px;
+  }
+  .rc-cands {
+    font-size: 13px;
+  }
+  .rc-cands .rc-cand-cell {
+    min-width: 6.25rem;
+  }
+  .rc-cands thead th {
+    font-size: 12px;
+  }
+}
+@media (max-width: 480px) {
+  /* Tile map: the state code alone, large enough to read (the table below has every number). */
+  .rc-tile-ev {
+    display: none;
+  }
+  .rc-tile-code {
+    font-size: 0.46px;
+    transform: translateY(0.2px);
+  }
+}
+/* Linked badges (district, place, election day) keep the badge look; the underline marks them as links. */
+a.dl.rc-badge-link {
+  border-radius: 999px;
+}
+a.rc-badge-link {
+  color: var(--ink);
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 55%, transparent);
+  text-underline-offset: 3px;
+}
+a.rc-badge-link:hover {
+  border-color: var(--accent);
+  text-decoration-style: solid;
+}

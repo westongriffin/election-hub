@@ -1,0 +1,693 @@
+/* History map (UsMap), state and cycle tables (Tables), balance of power (BalanceCard), tooltip (Tooltip).
+   Everything is scoped to .mt-* classes. Map ramps are defined here per theme so a theme switch repaints without a
+   React re-render. The intensity order is the same in both themes: the safest seats are the strongest colour. */
+
+/* ---------- Map colour ramp ---------- */
+.mt-map-wrap,
+.mt-legend {
+  --mt-D-4: #184f95;
+  --mt-D-3: #256fc8;
+  --mt-D-2: #6da7ec;
+  --mt-D-1: #b7d3f6;
+  --mt-mid: #b4b2a7;
+  --mt-R-1: #f6c3c2;
+  --mt-R-2: #ef8a89;
+  --mt-R-3: #e34948;
+  --mt-R-4: #a52a29;
+  --mt-hatch: #b9b7ad;
+  --mt-runoff-line: rgba(11, 11, 11, 0.5);
+}
+/* Dark: brightness and saturation rise with the margin (dim for narrow, vivid for safe). */
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .mt-map-wrap,
+  :root:not([data-theme="light"]) .mt-legend {
+    --mt-D-4: #4f9bff;
+    --mt-D-3: #3a86ea;
+    --mt-D-2: #22579a;
+    --mt-D-1: #1f3a5c;
+    --mt-mid: #6e6d67;
+    --mt-R-1: #4f2626;
+    --mt-R-2: #8a2f2f;
+    --mt-R-3: #cc3d3c;
+    --mt-R-4: #ff5a52;
+    --mt-hatch: #56554f;
+    --mt-runoff-line: rgba(240, 239, 236, 0.55);
+  }
+}
+:root[data-theme="dark"] .mt-map-wrap,
+:root[data-theme="dark"] .mt-legend {
+  --mt-D-4: #4f9bff;
+  --mt-D-3: #3a86ea;
+  --mt-D-2: #22579a;
+  --mt-D-1: #1f3a5c;
+  --mt-mid: #6e6d67;
+  --mt-R-1: #4f2626;
+  --mt-R-2: #8a2f2f;
+  --mt-R-3: #cc3d3c;
+  --mt-R-4: #ff5a52;
+  --mt-hatch: #56554f;
+  --mt-runoff-line: rgba(240, 239, 236, 0.55);
+}
+
+/* ---------- Map ---------- */
+.mt-map-wrap {
+  position: relative;
+}
+.mt-map {
+  width: 100%;
+  height: auto;
+  display: block;
+  overflow: visible;
+}
+.mt-map .mt-state {
+  cursor: pointer;
+  outline: none;
+}
+.mt-map .mt-shape {
+  stroke: var(--surface);
+  stroke-width: 1;
+  stroke-linejoin: round;
+}
+.mt-map .mt-shape.k-none {
+  stroke: var(--mt-hatch);
+}
+.mt-pat-none-bg {
+  fill: var(--surface);
+}
+.mt-pat-line {
+  stroke: var(--mt-hatch);
+  stroke-width: 2;
+}
+.mt-pat-pending-bg {
+  fill: var(--map-none);
+}
+.mt-pat-dot {
+  fill: var(--mt-hatch);
+}
+.mt-pat-runoff-bg {
+  fill: var(--mt-mid);
+}
+.mt-pat-runoff-line {
+  stroke: var(--mt-runoff-line);
+  stroke-width: 1.4;
+}
+/* Rings: copies of the state outline drawn after every state, so nothing paints over them. */
+.mt-rings path {
+  fill: none;
+  pointer-events: none;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.mt-ring-hover {
+  stroke: var(--ink);
+  stroke-width: 1.5px;
+}
+.mt-ring-picked {
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.mt-ring-outer {
+  stroke: var(--surface);
+  stroke-width: 6px;
+}
+.mt-ring-inner {
+  stroke: var(--ink);
+  stroke-width: 3px;
+}
+.mt-map .mt-label {
+  font-size: 11px;
+  font-weight: 650;
+  fill: var(--ink);
+  paint-order: stroke;
+  stroke: var(--surface);
+  stroke-width: 3px;
+  pointer-events: none;
+  text-anchor: middle;
+}
+
+/* "Skip map": hidden until focused, then a visible button above the map. */
+.mt-skip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  z-index: 3;
+  transform: translateY(-120%);
+  opacity: 0;
+  pointer-events: none;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+  font: inherit;
+  font-weight: 600;
+  box-shadow: var(--shadow);
+}
+.mt-skip:focus,
+.mt-skip:focus-visible {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Legend: each swatch stays with its label ---------- */
+.mt-legend {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 6px 14px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.mt-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.mt-sw {
+  display: inline-block;
+  width: 16px;
+  height: 12px;
+  border-radius: 2px;
+  flex: none;
+}
+.mt-sw-none {
+  background: repeating-linear-gradient(45deg, var(--mt-hatch) 0 1.5px, var(--surface) 1.5px 5px);
+  box-shadow: inset 0 0 0 1px var(--mt-hatch);
+}
+.mt-sw-pending {
+  background-color: var(--map-none);
+  background-image: radial-gradient(circle, var(--mt-hatch) 1.2px, transparent 1.4px);
+  background-size: 5px 5px;
+  box-shadow: inset 0 0 0 1px var(--mt-hatch);
+}
+.mt-sw-runoff {
+  background-color: var(--mt-mid);
+  background-image: repeating-linear-gradient(45deg, var(--mt-runoff-line) 0 1px, transparent 1px 4px), repeating-linear-gradient(-45deg, var(--mt-runoff-line) 0 1px, transparent 1px 4px);
+}
+.mt-ramp-item {
+  gap: 6px;
+  align-items: flex-start;
+}
+.mt-ramp-end {
+  line-height: 12px;
+  font-weight: 600;
+}
+.mt-ramp-box {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.mt-ramp,
+.mt-ticks {
+  display: grid;
+  grid-template-columns: repeat(9, clamp(16px, 5.4vw, 24px));
+  gap: 2px;
+}
+.mt-ramp span {
+  height: 12px;
+  border-radius: 2px;
+}
+.mt-ticks span {
+  font-size: 10.5px;
+  line-height: 1.1;
+  text-align: right;
+  transform: translateX(calc(50% + 1px));
+  font-variant-numeric: tabular-nums;
+}
+.mt-caption {
+  text-align: center;
+  margin: 6px 0 0;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* ---------- Tooltip ---------- */
+.mt-tip[hidden] {
+  display: none;
+}
+.mt-tip .mt-tip-hint {
+  margin-top: 6px;
+  padding-top: 5px;
+  border-top: 1px solid var(--grid);
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.mt-tip .muted {
+  color: var(--ink-2);
+}
+
+/* ---------- Tables ---------- */
+.mt-table {
+  position: relative;
+}
+.mt-table-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 8px;
+  min-height: 20px;
+}
+.mt-filters {
+  margin: 0;
+}
+.mt-scroll-hint {
+  margin-left: auto;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.mt-scroll-hint.is-hidden {
+  visibility: hidden;
+}
+.mt-tscroll-wrap {
+  position: relative;
+}
+.mt-tscroll-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: 28px;
+  pointer-events: none;
+  border-radius: 0 6px 6px 0;
+  background: linear-gradient(to left, color-mix(in srgb, var(--ink) 16%, transparent), transparent);
+  opacity: 0;
+  transition: opacity 0.15s;
+}
+.mt-tscroll-wrap.can-right::after {
+  opacity: 1;
+}
+.mt-tscroll {
+  position: relative;
+  overflow: auto;
+  max-height: min(72vh, 760px);
+  overscroll-behavior-x: contain;
+  border-radius: 6px;
+}
+.mt-tscroll:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+.mt-t {
+  border-collapse: separate;
+  border-spacing: 0;
+  width: 100%;
+  font-size: 13.5px;
+  font-variant-numeric: tabular-nums;
+}
+.mt-t th,
+.mt-t td {
+  text-align: right;
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--grid);
+  white-space: nowrap;
+  background: var(--surface);
+  /* Whole-pixel rows, so the sticky first column lines up with the rest of the row. */
+  line-height: 20px;
+}
+.mt-t thead th {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  color: var(--ink-2);
+  font-weight: 600;
+  vertical-align: bottom;
+  box-shadow: inset 0 -1px 0 var(--axis);
+}
+.mt-t th:first-child,
+.mt-t td:first-child,
+.mt-t .mt-left {
+  text-align: left;
+}
+/* Sticky first column: row headers stick left (never to the top). */
+.mt-t tbody th {
+  position: sticky;
+  left: 0;
+  top: auto;
+  z-index: 1;
+  color: var(--ink);
+  font-weight: 500;
+}
+.mt-t thead th:first-child {
+  left: 0;
+  z-index: 3;
+}
+.mt-tscroll-wrap.can-left .mt-t tbody th,
+.mt-tscroll-wrap.can-left .mt-t thead th:first-child {
+  box-shadow: 6px 0 6px -4px color-mix(in srgb, var(--ink) 22%, transparent);
+}
+.mt-tscroll-wrap.can-left .mt-t thead th:first-child {
+  box-shadow:
+    6px 0 6px -4px color-mix(in srgb, var(--ink) 22%, transparent),
+    inset 0 -1px 0 var(--axis);
+}
+.mt-t tr.mt-click {
+  cursor: pointer;
+}
+.mt-t tr.mt-click:hover > * {
+  background: var(--surface-2);
+}
+.mt-t tr.picked > * {
+  background: var(--surface-2);
+}
+.mt-t tr.picked > th {
+  font-weight: 700;
+}
+.mt-t .pchip {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 6px;
+  vertical-align: middle;
+}
+.mt-chip-runoff {
+  background: var(--mt-mid, #b4b2a7);
+}
+.mt-t .muted,
+.mt-notes {
+  color: var(--ink-2);
+}
+.mt-t .mt-empty {
+  text-align: left;
+  padding: 14px 10px;
+}
+.mt-t a.dl {
+  text-decoration-color: color-mix(in srgb, var(--accent) 45%, transparent);
+}
+.mt-live-tag {
+  margin-left: 6px;
+  font-size: 11px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--ink-2);
+}
+.mt-fn {
+  line-height: 0;
+  font-size: 0.75em;
+  margin-left: 1px;
+  color: var(--ink-2);
+  cursor: help;
+}
+.mt-check {
+  font-weight: 700;
+}
+/* Sortable headers: a real button filling the cell. */
+.mt-t th[aria-sort] {
+  padding: 0;
+}
+.mt-sort {
+  display: inline-flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  width: 100%;
+  min-height: 34px;
+  padding: 7px 10px;
+  border: 0;
+  border-radius: 4px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.mt-t th:first-child .mt-sort {
+  justify-content: flex-start;
+}
+.mt-sort:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.mt-sort.on {
+  color: var(--ink);
+}
+.mt-sort:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+.mt-sort-ind {
+  display: inline-block;
+  width: 1ch;
+  font-size: 0.9em;
+  opacity: 0.8;
+}
+.mt-sort.on .mt-sort-ind {
+  opacity: 1;
+}
+/* Margin cell: rail of fixed width, then a label of fixed width, so the zero line lines up down the column. */
+.mt-mcell {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  justify-content: flex-end;
+}
+.mt-mlabel {
+  display: inline-block;
+  min-width: 8.5ch;
+  text-align: right;
+}
+.mt-rail {
+  position: relative;
+  display: inline-block;
+  flex: none;
+  width: 96px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  overflow: hidden;
+}
+.mt-rail i {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+}
+.mt-rail-div::after,
+.mt-rail-lead::after {
+  content: "";
+  position: absolute;
+  top: -1px;
+  bottom: -1px;
+  width: 2px;
+  background: var(--ink-2);
+}
+.mt-rail-div::after {
+  left: calc(50% - 1px);
+}
+.mt-rail-lead::after {
+  left: 0;
+}
+.mt-rail-none {
+  background: transparent;
+}
+.mt-notes {
+  font-size: 12.5px;
+  margin-top: 8px;
+}
+.mt-notes p {
+  margin: 0 0 6px;
+}
+.mt-sources {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin: 8px 0 0;
+}
+
+/* Winner name and party label sit side by side: 4px of padding gives each a 24px-tall hit area (WCAG 2.5.8)
+   without changing the row height. */
+.mt-t td.mt-left a.dl {
+  padding-block: 4px;
+}
+
+/* Touch: 40 px targets for links in tables, header buttons and filters. */
+@media (pointer: coarse) {
+  .mt-sort {
+    min-height: 44px;
+  }
+  .mt-t a.dl {
+    display: inline-block;
+    padding: 10px 0;
+    margin: -10px 0;
+  }
+  .mt-t tbody th a.dl,
+  .mt-t tbody td a.dl {
+    /* Short numbers ("0", "4") would otherwise be 8px-wide targets; the text keeps the cell's alignment. */
+    min-width: 40px;
+  }
+  .mt-filters button {
+    min-height: 40px;
+  }
+}
+@media (max-width: 640px) {
+  .mt-t th,
+  .mt-t td {
+    padding: 6px 8px;
+    font-size: 12.5px;
+  }
+  .mt-sort {
+    padding: 6px 8px;
+  }
+  .mt-rail {
+    width: 64px;
+  }
+  .mt-t tbody th {
+    max-width: 9.5em;
+    white-space: normal;
+  }
+}
+
+/* ---------- Balance of power ---------- */
+.mt-bop-grid {
+  display: grid;
+  gap: 18px;
+}
+@media (min-width: 880px) {
+  .mt-bop-grid {
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+.mt-bop {
+  container-type: inline-size;
+  min-width: 0;
+}
+.mt-bop-head {
+  display: flex;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin-bottom: 6px;
+}
+.mt-bop-meta {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.mt-bop-nums {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  grid-template-areas: "d mid r";
+  align-items: baseline;
+  gap: 4px 8px;
+  font-size: 15px;
+  margin-bottom: 6px;
+}
+.mt-bop-side {
+  white-space: nowrap;
+}
+.mt-bop-side.d {
+  grid-area: d;
+}
+.mt-bop-side.r {
+  grid-area: r;
+  text-align: right;
+}
+.mt-bop-side strong {
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.mt-bop-mid {
+  grid-area: mid;
+  text-align: center;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  min-width: 0;
+}
+/* Narrow cards (phones, and the three-column layout at mid widths): totals on one row, the control text under them. */
+@container (max-width: 360px) {
+  .mt-bop-nums {
+    grid-template-columns: 1fr 1fr;
+    grid-template-areas:
+      "d r"
+      "mid mid";
+  }
+}
+.mt-bop-bar {
+  position: relative;
+  display: flex;
+  /* 24px: the segments are links, and BalanceCard only makes a segment a link when it is at least 24px wide. */
+  height: 24px;
+  border-radius: 6px;
+  background: var(--surface-2);
+}
+.mt-bop-bar .mt-seg {
+  position: relative;
+  display: block;
+  height: 100%;
+  min-width: 0;
+  border-right: 2px solid var(--surface);
+  text-decoration: none;
+}
+.mt-bop-bar .mt-seg:first-child {
+  border-radius: 6px 0 0 6px;
+}
+.mt-bop-bar .mt-seg:nth-last-child(2) {
+  border-right: 0;
+  border-radius: 0 6px 6px 0;
+}
+.mt-bop-bar .mt-seg.leading {
+  background-image: repeating-linear-gradient(135deg, rgba(255, 255, 255, 0.55) 0 3px, transparent 3px 7px);
+}
+.mt-bop-bar .mt-seg.holdover {
+  opacity: 0.75;
+}
+.mt-bop-bar .mt-seg.empty {
+  background: transparent;
+}
+.mt-bop-bar .mt-seg.runoff {
+  background-color: var(--mt-mid, #b4b2a7);
+  background-image: repeating-linear-gradient(45deg, rgba(0, 0, 0, 0.22) 0 2px, transparent 2px 6px);
+}
+.mt-bop-bar .mt-seg:hover {
+  filter: brightness(1.08);
+}
+.mt-bop-bar .mt-seg:focus-visible {
+  z-index: 2;
+  opacity: 1;
+  outline: 3px solid var(--ink);
+  outline-offset: 2px;
+  box-shadow: 0 0 0 2px var(--surface);
+}
+.mt-bop-majority {
+  position: absolute;
+  top: -4px;
+  bottom: -4px;
+  width: 2px;
+  background: var(--ink);
+  transform: translateX(-1px);
+  pointer-events: none;
+  z-index: 1;
+}
+.mt-bop-aside,
+.mt-bop-legend {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  margin: 6px 0 0;
+}
+@media (pointer: coarse) {
+  .mt-bop-bar {
+    height: 40px;
+  }
+  .mt-bop-head strong a.dl,
+  .mt-bop-side a.dl,
+  .mt-bop-mid a.dl,
+  .mt-bop-meta a.dl,
+  .mt-bop-aside a.dl {
+    display: inline-block;
+    min-height: 40px;
+    padding-top: 8px;
+  }
+}

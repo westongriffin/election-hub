@@ -1,0 +1,670 @@
+/* County map card (src/components/county/CountyMapCard.tsx) and county page (src/pages/CountyPage.tsx).
+   Colour ramp: the state map's light ramp; in dark mode intensity still grows with the margin (audit: the dark ramp
+   must not invert). "No race" is blank, "no county figures" is hatched, so neither can be mistaken for a close race. */
+
+.cm-card,
+.cp-page {
+  --cm-D4: #184f95;
+  --cm-D3: #256fc8;
+  --cm-D2: #6da7ec;
+  --cm-D1: #b7d3f6;
+  --cm-mid: #c9c7bc;
+  --cm-R1: #f6c3c2;
+  --cm-R2: #ef8a89;
+  --cm-R3: #e34948;
+  --cm-R4: #a52a29;
+  --cm-I: var(--I);
+  --cm-G: var(--G);
+  --cm-L: var(--L);
+  --cm-O: var(--O);
+  --cm-none: var(--surface);
+  --cm-line: var(--surface);
+  --cm-hatch-bg: var(--surface-2);
+  --cm-hatch-line: #a3a198;
+  --cm-text-muted: #6b6963; /* 5.3:1 on --surface (light) */
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cm-card,
+  :root:not([data-theme="light"]) .cp-page {
+    --cm-D4: #3d8cff;
+    --cm-D3: #2d68c0;
+    --cm-D2: #254d86;
+    --cm-D1: #22344f;
+    --cm-mid: #5a5953;
+    --cm-R1: #4f2626;
+    --cm-R2: #812b2b;
+    --cm-R3: #b83232;
+    --cm-R4: #f0393a;
+    --cm-hatch-line: #6d6c66;
+    --cm-text-muted: #b0aea6;
+  }
+}
+:root[data-theme="dark"] .cm-card,
+:root[data-theme="dark"] .cp-page {
+  --cm-D4: #3d8cff;
+  --cm-D3: #2d68c0;
+  --cm-D2: #254d86;
+  --cm-D1: #22344f;
+  --cm-mid: #5a5953;
+  --cm-R1: #4f2626;
+  --cm-R2: #812b2b;
+  --cm-R3: #b83232;
+  --cm-R4: #f0393a;
+  --cm-hatch-line: #6d6c66;
+  --cm-text-muted: #b0aea6;
+}
+
+.cm-muted {
+  color: var(--cm-text-muted);
+}
+.cm-left {
+  text-align: left !important;
+}
+
+/* ---- Card head ---- */
+.cm-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  margin-bottom: 6px;
+}
+.cm-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.cm-zoom {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.cm-zoom .select {
+  max-width: 12rem;
+}
+.cm-btn {
+  font-size: 13px;
+}
+.cm-hint {
+  margin: 0 0 4px;
+  color: var(--cm-text-muted);
+}
+
+/* ---- Map ---- */
+.cm-map {
+  position: relative;
+}
+.cm-svg {
+  display: block;
+  width: 100%;
+  height: auto;
+  max-height: 72vh;
+  touch-action: manipulation;
+}
+.cm-svg a {
+  outline: none;
+  cursor: pointer;
+}
+.cm-shape {
+  stroke: var(--cm-line);
+  vector-effect: non-scaling-stroke;
+}
+.cm-norace {
+  fill: var(--cm-none);
+  stroke: var(--grid);
+}
+.cm-hatch-bg {
+  fill: var(--cm-hatch-bg);
+}
+.cm-hatch-line {
+  stroke: var(--cm-hatch-line);
+}
+.cm-borders {
+  fill: none;
+  stroke: var(--ink-2);
+  stroke-width: 0.9px;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+  pointer-events: none;
+}
+.cm-hi,
+.cm-focus {
+  pointer-events: none;
+}
+.cm-hi path,
+.cm-focus path {
+  fill: none;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.cm-hi-halo {
+  stroke: var(--surface);
+  stroke-width: 5px;
+}
+.cm-hi-line {
+  stroke: var(--ink);
+  stroke-width: 2.5px;
+}
+.cm-kb .cm-hi-line {
+  stroke: var(--accent);
+  stroke-width: 3px;
+}
+.cm-focus-halo {
+  stroke: var(--surface);
+  stroke-width: 4px;
+}
+.cm-focus-line {
+  stroke: var(--ink);
+  stroke-width: 2px;
+  stroke-dasharray: 5 3;
+}
+
+/* ---- Tooltip (follows the pointer or the focused county; not a live region: the link's label says the same) ---- */
+.cm-tip {
+  position: absolute;
+  z-index: 5;
+  width: 260px;
+  max-width: calc(100% - 8px);
+  pointer-events: none;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  box-shadow: var(--shadow);
+  padding: 8px 10px;
+  font-size: 12.5px;
+}
+.cm-tip-head {
+  font-weight: 650;
+  margin-bottom: 4px;
+}
+.cm-tip-note {
+  color: var(--cm-text-muted);
+}
+.cm-tip-table {
+  width: 100%;
+  font-size: 12.5px;
+  margin-bottom: 4px;
+}
+.cm-tip-table th,
+.cm-tip-table td {
+  padding: 2px 0 2px 6px;
+  border: 0;
+  background: none;
+  position: static;
+  font-weight: 400;
+  white-space: normal;
+}
+.cm-tip-table th {
+  text-align: left;
+  padding-left: 0;
+  color: var(--ink);
+}
+.cm-tip-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 8px;
+  border-top: 1px solid var(--grid);
+  padding-top: 3px;
+  margin-top: 3px;
+}
+.cm-chip {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  margin-right: 5px;
+  vertical-align: middle;
+}
+
+/* ---- Legend: each swatch stays with its label when the row wraps ---- */
+.cm-legend {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px 16px;
+  margin-top: 8px;
+  color: var(--ink-2);
+}
+.cm-leg-ramp,
+.cm-leg-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cm-ramp {
+  display: inline-flex;
+  gap: 1px;
+}
+.cm-sw {
+  display: inline-block;
+  width: 18px;
+  height: 12px;
+  border-radius: 2px;
+}
+.cm-ramp .cm-sw {
+  width: 16px;
+}
+.cm-sw-none {
+  background: var(--cm-none);
+  border: 1px solid var(--axis);
+}
+.cm-sw-hatch {
+  background: repeating-linear-gradient(45deg, var(--cm-hatch-bg) 0 3px, var(--cm-hatch-line) 3px 4.5px);
+  border: 1px solid var(--axis);
+}
+
+.cm-summary {
+  margin-top: 10px;
+  color: var(--ink-2);
+}
+.cm-notes {
+  margin-top: 10px;
+  color: var(--ink-2);
+  display: grid;
+  gap: 6px;
+}
+.cm-notes details summary,
+.cm-details > summary {
+  cursor: pointer;
+  color: var(--ink);
+  font-weight: 600;
+  padding: 6px 0;
+}
+.cm-details {
+  margin-top: 10px;
+}
+
+/* ---- Tables (scroll sideways with a visible edge shadow) ---- */
+.cm-scroll {
+  overflow-x: auto;
+  max-width: 100%;
+  background:
+    linear-gradient(90deg, var(--surface) 30%, transparent) 0 0 / 32px 100% no-repeat local,
+    linear-gradient(270deg, var(--surface) 30%, transparent) 100% 0 / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(0, 0, 0, 0.22), transparent) 0 0 / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(0, 0, 0, 0.22), transparent) 100% 0 / 12px 100% no-repeat scroll;
+}
+.cm-scroll.cm-tall {
+  max-height: 70vh;
+  overflow-y: auto;
+}
+.cm-table {
+  font-size: 13.5px;
+}
+.cm-table th,
+.cm-table td {
+  background: transparent;
+}
+.cm-table thead th {
+  background: var(--surface);
+}
+.cm-table tbody th {
+  text-align: left;
+  font-weight: 500;
+  color: var(--ink);
+  position: static;
+}
+.cm-sort {
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink-2);
+  cursor: pointer;
+}
+.cm-sort[aria-pressed="true"] {
+  color: var(--ink);
+}
+
+/* ---- Focus and touch ---- */
+.cm-btn:focus-visible,
+.cm-zoom .select:focus-visible,
+.cm-sort:focus-visible,
+.cm-scroll:focus-visible,
+.cm-details > summary:focus-visible,
+.cm-notes summary:focus-visible,
+.cp-tabs button:focus-visible,
+.cp-years button:focus-visible,
+.cp-filter input:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .cm-btn,
+  .cm-zoom .select,
+  .cm-sort,
+  .cm-details > summary,
+  .cm-notes summary,
+  .cp-tabs button,
+  .cp-years button,
+  .cp-filter input {
+    min-height: 44px;
+  }
+  .cm-table td a,
+  .cm-table th a,
+  .cp-table td a,
+  .cp-table th a {
+    display: inline-block;
+    padding: 10px 0;
+  }
+}
+@media (max-width: 600px) {
+  .cm-card {
+    padding: 12px;
+  }
+  .cm-zoom span {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+  }
+}
+
+/* ---- Source block ---- */
+.cm-source {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--grid);
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.cm-source ul {
+  margin: 4px 0;
+  padding-left: 18px;
+}
+.cm-source li {
+  margin: 3px 0;
+}
+.cm-source-title {
+  font-size: 15px;
+  margin-bottom: 4px;
+}
+.cm-source-role {
+  color: var(--ink);
+  font-weight: 600;
+}
+.cm-source .muted,
+.cm-source p.muted {
+  color: var(--cm-text-muted);
+}
+
+/* ==========================================================================
+   County page
+   ========================================================================== */
+.cp-page {
+  display: grid;
+  gap: 16px;
+}
+.cp-page > h1 {
+  margin-bottom: -6px;
+}
+.cp-lede {
+  color: var(--ink-2);
+  max-width: 70ch;
+}
+.cp-tiles {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fit, minmax(190px, 1fr));
+}
+.cp-tile {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.cp-tile .k {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.cp-tile .v {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  margin-top: 2px;
+}
+.cp-tile .s {
+  font-size: 12.5px;
+  color: var(--cm-text-muted);
+  margin-top: 2px;
+}
+.cp-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px;
+  border-bottom: 1px solid var(--grid);
+  margin-bottom: 12px;
+}
+.cp-tabs button {
+  background: none;
+  border: 0;
+  border-bottom: 3px solid transparent;
+  padding: 8px 12px;
+  font-weight: 550;
+  color: var(--ink-2);
+  border-radius: 6px 6px 0 0;
+}
+.cp-tabs button[aria-selected="true"] {
+  color: var(--ink);
+  border-bottom-color: var(--accent);
+  font-weight: 650;
+}
+.cp-tabs button:hover {
+  background: var(--surface-2);
+}
+.cp-years {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 4px 0 10px;
+}
+.cp-years button {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 4px 12px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.cp-years button[aria-pressed="true"] {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+.cp-filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 6px 0 10px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.cp-filter input {
+  font: inherit;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 10px;
+  min-width: 0;
+  width: 16rem;
+  max-width: 100%;
+}
+.cp-table {
+  font-size: 13.5px;
+}
+.cp-table th,
+.cp-table td {
+  background: transparent;
+  vertical-align: top;
+}
+.cp-table thead th {
+  background: var(--surface);
+}
+.cp-table tbody th {
+  text-align: left;
+  font-weight: 600;
+  position: static;
+}
+.cp-table td.l,
+.cp-table th.l {
+  text-align: left;
+}
+.cp-table td.wrap {
+  white-space: normal;
+  min-width: 12rem;
+}
+.cp-table .sub {
+  display: block;
+  font-size: 12px;
+  color: var(--cm-text-muted);
+  font-weight: 400;
+}
+.cp-note {
+  font-size: 13px;
+  color: var(--ink-2);
+  margin: 8px 0;
+}
+.cp-chart {
+  margin: 4px 0 12px;
+}
+.cp-chart svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+.cp-chart .ax {
+  stroke: var(--grid);
+}
+.cp-chart .zero {
+  stroke: var(--axis);
+}
+.cp-chart text {
+  fill: var(--cm-text-muted);
+  font-size: 11px;
+}
+.cp-chart .county {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2px;
+}
+.cp-chart .state {
+  fill: none;
+  stroke: var(--cm-text-muted);
+  stroke-width: 1.5px;
+  stroke-dasharray: 4 3;
+}
+.cp-chart a:focus-visible circle {
+  stroke: var(--accent);
+  stroke-width: 3px;
+}
+.cp-chart-key {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.cp-chart-key span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+}
+.cp-chart-key i {
+  display: inline-block;
+  width: 18px;
+  border-top: 2px solid var(--ink);
+}
+.cp-chart-key i.st {
+  border-top: 2px dashed var(--cm-text-muted);
+}
+.cp-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-size: 14px;
+}
+.cp-panel-h {
+  font-size: 15px;
+  color: var(--ink);
+  margin: 0 0 6px;
+}
+.cp-table .sub-name {
+  display: block;
+}
+.cp-chart-key span.cm-muted {
+  white-space: normal;
+}
+:root[data-theme="dark"] .cm-scroll {
+  background:
+    linear-gradient(90deg, var(--surface) 30%, transparent) 0 0 / 32px 100% no-repeat local,
+    linear-gradient(270deg, var(--surface) 30%, transparent) 100% 0 / 32px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, rgba(255, 255, 255, 0.2), transparent) 0 0 / 12px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, rgba(255, 255, 255, 0.2), transparent) 100% 0 / 12px 100% no-repeat scroll;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .cm-scroll {
+    background:
+      linear-gradient(90deg, var(--surface) 30%, transparent) 0 0 / 32px 100% no-repeat local,
+      linear-gradient(270deg, var(--surface) 30%, transparent) 100% 0 / 32px 100% no-repeat local,
+      radial-gradient(farthest-side at 0 50%, rgba(255, 255, 255, 0.2), transparent) 0 0 / 12px 100% no-repeat scroll,
+      radial-gradient(farthest-side at 100% 50%, rgba(255, 255, 255, 0.2), transparent) 100% 0 / 12px 100% no-repeat scroll;
+  }
+}
+.cp-note .sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: var(--cm-text-muted);
+}
+@media (max-width: 600px) {
+  .cm-tip {
+    width: 220px;
+    font-size: 12px;
+  }
+}
+.oyb-scroll-hint.cm-scroll-hint {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  margin: 0 0 6px;
+  text-align: right;
+}
+.cm-empty-note {
+  margin: 8px 0;
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  font-size: 14px;
+}
+/* County page: places held while data loads, at about the loaded height, so later content does not jump. */
+.cp-tiles-wait .v {
+  color: var(--ink-2);
+}
+.cm-hist-wait {
+  min-height: 900px;
+}
+.cm-card-wait,
+.cm-card.cm-card-loading {
+  min-height: 760px;
+}
+@media (max-width: 600px) {
+  .cm-hist-wait {
+    min-height: 1100px;
+  }
+  .cm-card-wait,
+  .cm-card.cm-card-loading {
+    min-height: 560px;
+  }
+}

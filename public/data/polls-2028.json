@@ -39,14 +39,14 @@
   },
   {
    "name": "VoteHub",
-   "title": "VoteHub polling API: 2028 presidential primary polls (changes made: candidate and pollster names normalised, shares rounded to 0.1, one variant kept per poll, implausible end dates corrected, duplicates of Wikipedia polls removed)",
+   "title": "VoteHub polling API: 2028 presidential primary polls (changes made: candidate and pollster names normalized, shares rounded to 0.1, one variant kept per poll, implausible end dates corrected, duplicates of Wikipedia polls removed)",
    "url": "https://votehub.com/polls/api/",
    "licence": "CC BY 4.0",
    "licenceUrl": "https://creativecommons.org/licenses/by/4.0/"
   },
   {
    "name": "PollCheck",
-   "title": "PollCheck: 2028 presidential election polls, derived from Wikipedia (changes made: candidate and pollster names normalised, shares rounded to 0.1, rows without a source and duplicates of Wikipedia polls removed)",
+   "title": "PollCheck: 2028 presidential election polls, derived from Wikipedia (changes made: candidate and pollster names normalized, shares rounded to 0.1, rows without a source and duplicates of Wikipedia polls removed)",
    "url": "https://www.pollcheck.com/president-2028/",
    "licence": "CC BY-SA 4.0",
    "licenceUrl": "https://creativecommons.org/licenses/by-sa/4.0/"

@@ -13,6 +13,7 @@ import {
   normalizeOpenAmerica,
 } from "../src/lib/live.ts";
 import { STATE_NAMES, cleanName, getJson, hasMarkup, parseBoxes, stripRefs, templateEnd, wikitextMany } from "./wiki.mjs";
+import { checkCounts } from "./names.mjs";
 
 const ROOT = path.resolve(new URL("..", import.meta.url).pathname);
 const OUT = path.join(ROOT, "public", "live", "2026.json");
@@ -421,6 +422,33 @@ for (const [abbr, s] of Object.entries(states)) {
   if (s.house) for (const [d, c] of Object.entries(s.house.districts)) s.house.districts[d] = check(keyOf.house(abbr, d), c, p.house?.districts?.[d], calls.house[`${abbr}-${d}`]);
 }
 
+// ---------------------------------------------------------------------------
+// Counts against percentages: a results box can carry a count copied from another contest (2026 MO-03 and MO-05
+// repeated MO-01's 32,308) or percentages from an earlier update. Stale percentages are recomputed from the counts;
+// a count that contradicts its own percentage is dropped (count and contest total unknown, percentages kept).
+// scripts/build-races.mjs runs the same check on this file.
+// ---------------------------------------------------------------------------
+let repct = 0;
+let rejected = 0;
+function fixCounts(key, c) {
+  if (!c) return;
+  const r = checkCounts(c);
+  if (r.action === "ok") return;
+  if (r.action === "repct") repct += 1;
+  else {
+    rejected += 1;
+    const parties = { D: 0, R: 0, L: 0, G: 0, I: 0, O: 0 };
+    for (const x of c.cands) if (x.votes != null) parties[x.party in parties ? x.party : "O"] += x.votes;
+    c.parties = parties;
+  }
+  console.warn(`counts: ${key}: ${r.problems.join("; ")} -> ${r.action === "repct" ? "percentages recomputed from the counts" : "contradicted counts dropped"}`);
+}
+for (const [abbr, s] of Object.entries(states)) {
+  for (const c of s.senate ?? []) fixCounts(keyOf.senate(abbr, c.special), c);
+  fixCounts(keyOf.governor(abbr), s.governor);
+  for (const [d, c] of Object.entries(s.house?.districts ?? {})) fixCounts(keyOf.house(abbr, d), c);
+}
+
 const file = {
   year: 2026,
   generatedAt: new Date().toISOString(),
@@ -438,4 +466,5 @@ const govStates = Object.values(states).filter((s) => s.governor?.total != null)
 console.log(`wrote ${OUT}: Senate counts for ${senStates} states, House counts for ${houseStates} states, Governor counts for ${govStates} states ` +
   `(Open America: ${Object.keys(oa.states).length} states, Wikipedia: ${wp.meta.pages} pages); ` +
   `${all.filter((c) => c.cands.some((x) => x.winner)).length} called, ${all.filter((c) => c.runoff).length} runoff; ` +
-  `validation: ${replaced} kept from the previous run, ${rebuilt} rebuilt from the summary page, ${sanitized} cleaned`);
+  `validation: ${replaced} kept from the previous run, ${rebuilt} rebuilt from the summary page, ${sanitized} cleaned; ` +
+  `counts: ${repct} with percentages recomputed, ${rejected} with a contradicted count dropped`);

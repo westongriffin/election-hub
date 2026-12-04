@@ -2,3 +2,15 @@ node_modules
 dist
 data/raw
 .DS_Store
+# Derived by scripts/build-catalog.mjs on every build (CI runs it before vite build); people.json stays committed
+# because it keeps person ids stable between builds.
+public/data/office/
+public/data/years/
+public/data/people/
+public/data/search.json
+public/data/search-local.json
+public/data/search-local-names/
+public/data/offices.json
+# Sync-conflict copies made by the synced Desktop folder ("index 2.json", "2022 2/")
+* 2
+* 2.*

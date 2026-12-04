@@ -14,7 +14,21 @@
     "data:history": "node scripts/fetch-wikipedia-history.mjs",
     "data:legislature": "node scripts/fetch-legislature-seats.mjs",
     "data:polls": "node scripts/fetch-polls-2028.mjs",
-    "test:sources": "node scripts/test-sources.mjs"
+    "test:sources": "node scripts/test-sources.mjs",
+    "test:forecast": "node scripts/test-forecast.mjs",
+    "data:baselines": "node scripts/build-baselines-2028.mjs",
+    "test:routes": "node scripts/test-routes.mjs",
+    "data:races": "node scripts/build-races.mjs",
+    "data:catalog": "node scripts/build-catalog.mjs",
+    "data:statewide": "node scripts/fetch-statewide.mjs",
+    "data:statewide:recent": "node scripts/fetch-statewide.mjs --recent",
+    "data:local": "node scripts/fetch-local.mjs",
+    "data:county": "node scripts/fetch-county.mjs",
+    "data:2028": "node scripts/fetch-2028-extras.mjs",
+    "data:snapshot": "node scripts/forecast-snapshot.mjs",
+    "data:validate": "node scripts/validate-data.mjs",
+    "test": "node scripts/test-forecast.mjs && node scripts/test-sources.mjs && node scripts/test-routes.mjs",
+    "test:smoke": "node scripts/smoke-routes.mjs --url http://localhost:4173/"
   },
   "dependencies": {
     "react": "^19.2.0",
@@ -24,8 +38,13 @@
     "@types/react": "^19.2.0",
     "@types/react-dom": "^19.2.0",
     "@vitejs/plugin-react": "^5.0.0",
+    "d3-geo": "^3.1.2",
+    "hyparquet": "^1.34.1",
+    "topojson-client": "^3.1.0",
     "typescript": "^5.7.0",
+    "us-atlas": "^3.0.1",
     "vite": "^7.0.0",
-    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz"
+    "xlsx": "https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz",
+    "yauzl": "^3.4.0"
   }
 }

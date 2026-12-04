@@ -1142,5 +1142,227 @@ if (pollsFile && baselines) {
   skip("real polls-2028.json forecast", pollsFile ? "no baselines" : "public/data/polls-2028.json missing");
 }
 
+// ---------------------------------------------------------------------------
+// Detail output (forecast(..., { detail: true })) and the #/2028/ev, #/2028/odds helpers (src/lib/f2028-odds/analysis.ts)
+// ---------------------------------------------------------------------------
+const A = await import("../src/lib/f2028-odds/analysis.ts");
+
+if (baselines) {
+  const DETAIL_SCENS = [
+    ["default (2024 base)", scen({ base: "2024" })],
+    ["shifted, 2020 base", scen({ base: "2020", nationalShift: -2.5, regionShift: { Midwest: 3 } })],
+    ["picks of every kind", scen({ base: "2024", nationalShift: 1, overrides: { PA: "T", GA: "LeanR", MI: "LikelyD", CA: "R", TX: "D", "NE-2": "LeanD" } })],
+    ["tie-heavy (Tossup picks)", scen({ base: "2024", overrides: { PA: "T", GA: "T", AZ: "T", WI: "T", MI: "T", NV: "T", NC: "T" } })],
+  ];
+
+  test("detail: the plain forecast is identical with and without detail (same seed)", () => {
+    for (const [name, s] of DETAIL_SCENS) {
+      const plain = run(EMPTY, s);
+      const det = run(EMPTY, s, { detail: true });
+      const { detail, ...rest } = det;
+      assert.ok(detail, name);
+      assert.deepEqual(rest, plain, name);
+    }
+  });
+
+  test("detail: per-simulation tallies agree with the histogram, win shares and tie share", () => {
+    for (const [name, s] of DETAIL_SCENS) {
+      const f = run(EMPTY, s, { detail: true });
+      const d = f.detail;
+      assert.equal(d.n, f.sims.n);
+      assert.deepEqual(d.units, f.units.map((u) => u.code));
+      assert.equal(d.ev.length, d.n);
+      assert.equal(d.carried.length, d.n * d.units.length);
+      const hist = new Array(TOTAL_EV + 1).fill(0);
+      let dWin = 0, ties = 0, noTip = 0;
+      for (let i = 0; i < d.n; i++) {
+        hist[d.ev[i]]++;
+        if (d.ev[i] >= EV_TO_WIN) dWin++;
+        if (d.ev[i] === 269) ties++;
+        if (d.tipping[i] < 0) noTip++;
+        // EV is the sum of the carried units.
+        let ev = 0;
+        for (let k = 0; k < d.units.length; k++) if (d.carried[i * d.units.length + k]) ev += f.units[k].ev;
+        assert.equal(ev, d.ev[i], `${name} sim ${i}`);
+      }
+      hist.forEach((c, k) => near(c / d.n, f.sims.histogram[k], 1e-12, `${name} hist ${k}`));
+      near(dWin / d.n, f.sims.pDwin, 1e-12, name);
+      near(ties / d.n, f.sims.pTie, 1e-12, name);
+      assert.equal(noTip, ties, `${name}: only ties lack a tipping point`);
+      const tipSum = Object.values(d.summary.tipping).reduce((a, b) => a + b, 0);
+      near(tipSum, 1 - f.sims.pTie, 1e-9, name);
+      f.units.forEach((u, k) => {
+        let c = 0;
+        for (let i = 0; i < d.n; i++) c += d.carried[i * d.units.length + k];
+        near(d.summary.simChance[u.code], c / d.n, 1e-12, `${name} ${u.code} simulated chance`);
+        if (u.override === "D") assert.equal(c, d.n);
+        if (u.override === "R") assert.equal(c, 0);
+      });
+    }
+  });
+
+  test("detail: the tipping point of each simulation is the winner's unit that crosses 270 by simulated order", () => {
+    const [, s] = DETAIL_SCENS[2];
+    const f = run(EMPTY, s, { sims: 300, detail: true });
+    const d = f.detail;
+    const n = d.units.length;
+    for (let i = 0; i < d.n; i++) {
+      const t = d.tipping[i];
+      if (d.ev[i] === 269) continue;
+      const dWon = d.ev[i] >= EV_TO_WIN;
+      assert.ok(t >= 0);
+      assert.equal(d.carried[i * n + t], dWon ? 1 : 0, "the winner carries its tipping point");
+      // Units the winner carried, with the tipping point's margin as the cut: votes strictly stronger stay below 270, adding it reaches 270.
+      const u = f.units[t];
+      if (u.override === "D" || u.override === "R") assert.ok(Number.isNaN(d.tippingMargin[i]));
+      else assert.ok(dWon ? d.tippingMargin[i] > 0 : d.tippingMargin[i] <= 0);
+    }
+    // Locked picks: Safe picks never have a margin as tipping point.
+    const pDLocked = run(EMPTY, scen({ base: "2024", overrides: Object.fromEntries(UNITS.map((u) => [u.code, "D"])) }), { sims: 50, detail: true });
+    assert.ok(Array.from(pDLocked.detail.tippingMargin).every((m) => Number.isNaN(m)));
+    assert.equal(pDLocked.detail.summary.pRecount, 0);
+  });
+
+  test("detail: summary splits, landslides and popular vote", () => {
+    for (const [name, s] of DETAIL_SCENS) {
+      const f = run(EMPTY, s, { detail: true });
+      const d = f.detail, sm = d.summary;
+      let splitD = 0, splitR = 0, popD = 0, landD = 0, landR = 0;
+      for (let i = 0; i < d.n; i++) {
+        if (d.popular[i] > 0) popD++;
+        if (d.ev[i] >= 270 && d.popular[i] < 0) splitD++;
+        if (d.ev[i] <= 268 && d.popular[i] > 0) splitR++;
+        if (d.ev[i] >= M.LANDSLIDE_EV) landD++;
+        if (538 - d.ev[i] >= M.LANDSLIDE_EV) landR++;
+      }
+      near(sm.pSplitD, splitD / d.n, 1e-12, name);
+      near(sm.pSplitR, splitR / d.n, 1e-12, name);
+      near(sm.pPopularD, popD / d.n, 1e-12, name);
+      near(sm.pLandslideD, landD / d.n, 1e-12, name);
+      near(sm.pLandslideR, landR / d.n, 1e-12, name);
+      assert.ok(sm.popularP10 <= sm.popularMean && sm.popularMean <= sm.popularP90, name);
+      // Default weights: statewide units by EV, districts 0, summing to 1.
+      near(Object.values(d.popularWeights).reduce((a, b) => a + b, 0), 1, 1e-9);
+      assert.equal(d.popularWeights["ME-2"], 0);
+    }
+    // With no errors to speak of, the popular vote is the weighted mean of the unit means.
+    const f = M.forecast(EMPTY, baselines, scen({ base: "2024" }), new Date("2028-11-07T12:00:00Z"), { sims: 200, seed: 3, detail: { voteWeights: { PA: 1, GA: 1 } } });
+    near(f.detail.popularWeights.PA, 0.5, 1e-12);
+    near(f.detail.popularWeights.CA, 0, 0);
+    const expect = (f.units.find((u) => u.code === "PA").margin + f.units.find((u) => u.code === "GA").margin) / 2;
+    near(f.detail.summary.popularMean, expect, 1.5, "popular mean near the weighted unit means");
+  });
+
+  test("detail: steps add up to each unit's mean, sd and chance", () => {
+    for (const [name, s] of DETAIL_SCENS) {
+      const f = run(EMPTY, s, { detail: true });
+      for (const u of f.units) {
+        const st = f.detail.steps[u.code];
+        near(st.mean, u.margin, 1e-9, `${name} ${u.code} mean`);
+        near(st.sd, u.sd, 1e-9, `${name} ${u.code} sd`);
+        near(st.swingMean, st.baseline + st.nationalSwing + st.regionShift, 1e-9, `${name} ${u.code} swing`);
+        const p = st.sdParts;
+        near(Math.hypot(p.national, p.region, p.state, p.district), st.sd, 1e-9);
+        if (!u.override) near(st.pModel, u.pD, 1e-12, `${name} ${u.code} chance`);
+        if (s.base !== "polls") near(st.mean, st.swingMean, 1e-9);
+      }
+    }
+  });
+
+  if (pollsFile) {
+    test("detail: steps with state polls (real polls file, Vance|Newsom has a Nevada poll)", () => {
+      const s = { ...M.defaultScenario(pollsFile, ASOF), matchupKey: "Vance|Newsom" };
+      const f = M.forecast(pollsFile, baselines, s, ASOF, { sims: 500, detail: true });
+      const nv = f.detail.steps.NV;
+      assert.ok(nv.statePolls, "NV has state polls");
+      near(nv.statePolls.blend, nv.statePolls.weightSum / (nv.statePolls.weightSum + 1.5), 1e-12);
+      near(nv.statePolls.blended, nv.statePolls.blend * nv.statePolls.shifted + (1 - nv.statePolls.blend) * nv.swingMean, 1e-9);
+      near(nv.mean, nv.statePolls.blended, 1e-9);
+      for (const u of f.units) near(f.detail.steps[u.code].mean, u.margin, 1e-9, u.code);
+    });
+  }
+
+  test("analysis: snake order, running totals and tipping rows match the model's tipping point", () => {
+    for (const [name, s] of DETAIL_SCENS) {
+      const f = run(EMPTY, s);
+      const rows = A.snakeOrder(f.units);
+      assert.equal(rows.length, 56);
+      assert.equal(rows[rows.length - 1].cumD, 538);
+      rows.forEach((r, i) => {
+        assert.equal(r.rank, i + 1);
+        assert.equal(r.cumD + r.cumR - r.unit.ev, 538);
+        if (i) assert.ok(A.snakeKey(rows[i - 1].unit) >= A.snakeKey(r.unit), name);
+      });
+      const t = A.tippingRows(rows);
+      if (f.tippingPoint && f.ev.D > f.ev.R) assert.equal(t.D.unit.code, f.tippingPoint, name);
+      if (f.tippingPoint && f.ev.R > f.ev.D) assert.equal(t.R.unit.code, f.tippingPoint, name);
+    }
+  });
+
+  test("analysis: countPaths equals enumerating every combination", () => {
+    const sets = [[], [3], [10, 15, 19, 16, 16, 11, 6], [1, 1, 2, 4, 6, 10, 13, 15, 16, 16, 19, 28, 30, 40]];
+    for (const evs of sets) {
+      for (const baseD of [0, 150, 226, 260, 269, 300]) {
+        const c = A.countPaths(baseD, evs);
+        let D = 0, R = 0, tie = 0;
+        for (let mask = 0; mask < 1 << evs.length; mask++) {
+          let d = baseD;
+          for (let j = 0; j < evs.length; j++) if (mask & (1 << j)) d += evs[j];
+          if (d >= 270) D++;
+          else if (d === 269) tie++;
+          else R++;
+        }
+        assert.deepEqual(c, { total: 2 ** evs.length, D, R, tie }, `${evs} base ${baseD}`);
+      }
+    }
+  });
+
+  test("analysis: path setup, likely paths and the path builder", () => {
+    const f = run(EMPTY, DETAIL_SCENS[0][1], { detail: true });
+    const setup = A.pathSetup(f.units);
+    const comp = setup.competitive.reduce((a, u) => a + u.ev, 0);
+    assert.equal(setup.safeD + setup.safeR + comp, 538);
+    assert.ok(setup.competitive.every((u) => u.pD > 0.05 && u.pD < 0.95));
+    const paths = A.likelyPaths(f.detail, setup, 5);
+    assert.ok(paths.length > 0 && paths.length <= 5);
+    for (let i = 1; i < paths.length; i++) assert.ok(paths[i - 1].share >= paths[i].share);
+    // Nothing assigned: every simulation matches and the chance is the overall one.
+    const none = A.buildPath(f.detail, setup, {});
+    assert.equal(none.matching, f.detail.n);
+    near(none.pD, f.sims.pDwin, 1e-12);
+    assert.deepEqual(none.counts, A.countPaths(setup.safeD, setup.competitive.map((u) => u.ev)));
+    // Everything to the Democrat: clinched when it adds to 270.
+    const allD = Object.fromEntries(setup.competitive.map((u) => [u.code, "D"]));
+    const r = A.buildPath(f.detail, setup, allD);
+    assert.equal(r.evD, setup.safeD + comp);
+    assert.equal(r.open, 0);
+    assert.equal(r.clinched, r.evD >= 270 ? "D" : setup.safeR >= 270 ? "R" : null);
+    // Picks round-trip through the query value.
+    const order = setup.competitive.map((u) => u.code);
+    const picks = Object.fromEntries(order.slice(0, 3).map((c, i) => [c, i % 2 ? "R" : "D"]));
+    assert.deepEqual(A.parsePicks(A.encodePicks(picks, order), new Set(order)), picks);
+    assert.deepEqual(A.parsePicks("ZZ:D,PA:x", new Set(order)), {});
+  });
+
+  test("analysis: voter power averages 1 over the national vote; recount odds; EV bands", () => {
+    const f = run(EMPTY, DETAIL_SCENS[0][1], { detail: true });
+    const votes = Object.fromEntries(UNITS.map((u) => [u.code, u.district ? 300000 : u.ev * 250000]));
+    const statewide = (c) => !UNIT_BY_CODE[c].district;
+    const vpi = A.voterPower(f.detail.summary.tipping, votes, statewide);
+    const total = UNITS.filter((u) => !u.district).reduce((a, u) => a + votes[u.code], 0);
+    const tipStatewide = UNITS.filter((u) => !u.district).reduce((a, u) => a + f.detail.summary.tipping[u.code], 0);
+    const tipAll = Object.values(f.detail.summary.tipping).reduce((a, b) => a + b, 0);
+    const avg = UNITS.filter((u) => !u.district).reduce((a, u) => a + (vpi[u.code] ?? 0) * (votes[u.code] / total), 0);
+    near(avg, tipStatewide / tipAll, 1e-9, "vote-weighted voter power over the statewide units");
+    near(A.recountOdds(f.detail, M.RECOUNT_MARGIN), f.detail.summary.pRecount, 1e-12);
+    assert.ok(A.recountOdds(f.detail, 1) >= f.detail.summary.pRecount);
+    const bands = A.evBands(f.sims.histogram, 20);
+    near(bands.reduce((a, b) => a + b.share, 0), 1, 1e-9);
+    assert.ok(bands.some((b) => b.lo === 269 && b.hi === 269));
+  });
+} else {
+  skip("detail output tests", "no baselines");
+}
+
 console.log(`\n${passed} passed, ${failed} failed, ${skipped} skipped`);
 if (failed) process.exit(1);

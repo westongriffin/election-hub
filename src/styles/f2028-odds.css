@@ -1,0 +1,991 @@
+/* 2028 electoral votes (#/2028/ev), odds (#/2028/odds) and unit pages (#/2028/state/<code>).
+   Everything is scoped to .f2o-*. The rating ramp (--D-4 … --R-4, --mid, --fc-on-*) is set inline on .f2o-page from
+   src/components/forecast/colors.ts. Text in party colors uses --f2o-D-text / --f2o-R-text, which meet WCAG AA on
+   --surface in both themes. */
+
+.f2o-page {
+  --f2o-D-text: #1f66bd;
+  --f2o-R-text: #c0302f;
+  --f2o-D-bar: #2a78d6;
+  --f2o-R-bar: #e34948;
+  --f2o-tie: #77756e;
+  --f2o-band: rgba(42, 120, 214, 0.08);
+  --f2o-secondary: var(--ink-2);
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .f2o-page {
+    --f2o-D-text: #6fa9f2;
+    --f2o-R-text: #f07a7a;
+    --f2o-D-bar: #4f9bff;
+    --f2o-R-bar: #ff5a52;
+    --f2o-tie: #a8a69e;
+    --f2o-band: rgba(79, 155, 255, 0.12);
+  }
+}
+:root[data-theme="dark"] .f2o-page {
+  --f2o-D-text: #6fa9f2;
+  --f2o-R-text: #f07a7a;
+  --f2o-D-bar: #4f9bff;
+  --f2o-R-bar: #ff5a52;
+  --f2o-tie: #a8a69e;
+  --f2o-band: rgba(79, 155, 255, 0.12);
+}
+
+/* Secondary text: --muted is below 4.5:1 on the surfaces in light mode, so these pages use --ink-2. */
+.f2o-page .muted {
+  color: var(--f2o-secondary);
+}
+.f2o-d {
+  color: var(--f2o-D-text);
+}
+.f2o-r {
+  color: var(--f2o-R-text);
+}
+
+/* ---------- Head ---------- */
+.f2o-head {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.f2o-intro {
+  color: var(--ink-2);
+  max-width: 72ch;
+  line-height: 1.5;
+}
+.f2o-subnav ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.f2o-subnav a,
+.f2o-subnav [aria-current] {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 14px;
+  text-decoration: none;
+}
+.f2o-subnav [aria-current] {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+.f2o-subnav a:hover {
+  background: var(--surface-2);
+}
+.f2o-scenario {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+}
+.f2o-scenario-label {
+  font-weight: 650;
+  color: var(--ink);
+}
+.f2o-computing {
+  padding: 12px 0;
+}
+.f2o-note {
+  border-left: 4px solid var(--L);
+}
+
+/* ---------- Cards ---------- */
+.f2o-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.f2o-card > p {
+  line-height: 1.5;
+  max-width: 80ch;
+}
+.f2o-h3 {
+  margin-top: 10px;
+  font-size: 15px;
+  color: var(--ink);
+}
+
+/* ---------- Chips and legends ---------- */
+.f2o-chip {
+  display: inline-block;
+  padding: 2px 8px;
+  border-radius: 999px;
+  font-size: 12.5px;
+  font-weight: 600;
+  white-space: nowrap;
+  line-height: 1.5;
+}
+.f2o-chip-mini {
+  font-size: 12px;
+  padding: 0 6px;
+}
+.f2o-chip-pick {
+  font-weight: 500;
+}
+a.dl.f2o-chip-link {
+  text-decoration: none;
+  display: inline-block;
+  border-radius: 999px;
+}
+a.dl.f2o-chip-link:hover .f2o-chip,
+a.dl.f2o-chip-link:focus-visible .f2o-chip {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.f2o-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.f2o-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.f2o-legend-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+}
+.f2o-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  flex: none;
+}
+.f2o-swatch.is-d {
+  background: var(--f2o-D-bar);
+}
+.f2o-swatch.is-r {
+  background: var(--f2o-R-bar);
+}
+.f2o-swatch.is-tie {
+  background: var(--f2o-tie);
+}
+.f2o-swatch.is-band {
+  background: var(--f2o-band);
+  border-color: var(--axis);
+}
+
+/* ---------- Totals (EV page) ---------- */
+.f2o-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 24px;
+  align-items: baseline;
+}
+a.dl.f2o-total {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  min-height: 44px;
+  text-decoration-thickness: 2px;
+}
+.f2o-total-n {
+  font-size: 32px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+}
+.f2o-total-l {
+  font-size: 15px;
+  font-weight: 600;
+}
+
+/* ---------- Filters ---------- */
+.f2o-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.f2o-filters-l {
+  font-size: 14px;
+  color: var(--ink-2);
+  margin-right: 4px;
+}
+a.dl.f2o-filter {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  font-size: 14px;
+  text-decoration: none;
+}
+a.dl.f2o-filter:hover {
+  background: var(--surface-2);
+}
+a.dl.f2o-filter.is-on {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+  font-weight: 600;
+}
+.f2o-tag {
+  display: inline-block;
+  margin-left: 8px;
+  padding: 0 6px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 650;
+  border: 1px solid var(--ink);
+  color: var(--ink);
+  white-space: nowrap;
+  vertical-align: 1px;
+}
+
+/* ---------- Tables ---------- */
+.f2o-table {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+.f2o-scroll-hint {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-align: right;
+}
+.f2o-scroll-hint.is-hidden {
+  visibility: hidden;
+  height: 0;
+}
+.f2o-tscroll-wrap {
+  position: relative;
+  min-width: 0;
+}
+.f2o-tscroll-wrap::before,
+.f2o-tscroll-wrap::after {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 18px;
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 0.15s;
+  z-index: 2;
+}
+.f2o-tscroll-wrap::before {
+  left: 0;
+  background: linear-gradient(to right, color-mix(in srgb, var(--ink) 16%, transparent), transparent);
+}
+.f2o-tscroll-wrap::after {
+  right: 0;
+  background: linear-gradient(to left, color-mix(in srgb, var(--ink) 16%, transparent), transparent);
+}
+.f2o-tscroll-wrap.can-left::before,
+.f2o-tscroll-wrap.can-right::after {
+  opacity: 1;
+}
+.f2o-tscroll {
+  overflow-x: auto;
+  border-radius: 8px;
+}
+.f2o-tscroll:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.f2o-tbl {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.f2o-tbl th,
+.f2o-tbl td {
+  padding: 7px 10px;
+  border-bottom: 1px solid var(--grid);
+  text-align: left;
+  vertical-align: middle;
+  white-space: nowrap;
+}
+.f2o-tbl thead th {
+  font-size: 12.5px;
+  font-weight: 650;
+  color: var(--ink-2);
+  background: var(--surface-2);
+  border-bottom: 1px solid var(--axis);
+}
+.f2o-tbl tbody th {
+  font-weight: 600;
+}
+.f2o-tbl .num {
+  text-align: right;
+}
+.f2o-tbl tr.is-tip > * {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.f2o-tbl td.wrap {
+  white-space: normal;
+  min-width: 220px;
+  line-height: 1.6;
+}
+.f2o-split td,
+.f2o-split th {
+  white-space: normal;
+  min-width: 90px;
+  max-width: 220px;
+}
+.f2o-split td.is-split {
+  background: color-mix(in srgb, var(--L) 12%, transparent);
+}
+.f2o-bar-col {
+  width: 30%;
+  min-width: 80px;
+}
+.f2o-bar {
+  display: block;
+  height: 10px;
+  border-radius: 3px;
+  background: var(--ink-2);
+  min-width: 1px;
+}
+@media (pointer: coarse) {
+  .f2o-tbl th,
+  .f2o-tbl td {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+  .f2o-tbl a.dl {
+    display: inline-block;
+    min-height: 24px;
+    padding: 4px 0;
+  }
+}
+
+/* ---------- Snake ---------- */
+.f2o-snake {
+  width: 100%;
+  min-width: 0;
+}
+.f2o-snake-svg {
+  display: block;
+  overflow: visible;
+}
+.f2o-snake-turn {
+  fill: none;
+  stroke: var(--grid);
+  stroke-width: 10;
+}
+.f2o-snake-end {
+  font-size: 12px;
+  fill: var(--ink-2);
+}
+.f2o-seg {
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+.f2o-seg-hatch {
+  fill: url(#f2o-hatch);
+  pointer-events: none;
+}
+.f2o-seg-label {
+  font-size: 12px;
+  font-weight: 650;
+  pointer-events: none;
+}
+.f2o-seg-hit {
+  fill: transparent;
+}
+.f2o-seg-link {
+  cursor: pointer;
+}
+.f2o-seg-link:focus {
+  outline: none;
+}
+.f2o-seg-link:hover .f2o-seg {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+}
+.f2o-snake-mid {
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 3 2;
+}
+.f2o-snake-mid-label {
+  font-size: 11.5px;
+  font-weight: 650;
+  fill: var(--ink);
+}
+.f2o-seg-ring-tip {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2;
+  stroke-dasharray: 4 2;
+}
+.f2o-seg-ring-hi {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 3;
+}
+.f2o-seg-ring-focus {
+  fill: none;
+  stroke: var(--accent);
+  stroke-width: 3;
+}
+.f2o-readout {
+  font-size: 14px;
+  line-height: 1.5;
+  color: var(--ink-2);
+  min-height: 3em;
+}
+.f2o-readout-name {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  font-weight: 650;
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .f2o-readout-name {
+    min-height: 40px;
+  }
+}
+
+/* ---------- Histogram ---------- */
+.f2o-hist {
+  width: 100%;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.f2o-hist-focus {
+  border-radius: 8px;
+  touch-action: pan-y;
+}
+.f2o-hist-focus:focus {
+  outline: none;
+}
+.f2o-hist-focus:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.f2o-hist svg {
+  display: block;
+}
+.f2o-grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.f2o-axis {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+.f2o-axis-text {
+  font-size: 11.5px;
+  fill: var(--ink-2);
+}
+.f2o-axis-text.is-strong {
+  font-weight: 700;
+  fill: var(--ink);
+}
+.f2o-hist-band {
+  fill: var(--f2o-band);
+}
+.f2o-hist-bar.is-d {
+  fill: var(--f2o-D-bar);
+}
+.f2o-hist-bar.is-r {
+  fill: var(--f2o-R-bar);
+}
+.f2o-hist-bar.is-tie {
+  fill: var(--f2o-tie);
+}
+.f2o-hist-270 {
+  stroke: var(--ink);
+  stroke-width: 1.5;
+  stroke-dasharray: 3 3;
+}
+.f2o-hist-cursor {
+  stroke: var(--ink);
+  stroke-width: 1;
+}
+
+/* ---------- Odds ---------- */
+.f2o-odds {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+  gap: 10px;
+}
+.f2o-odd {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  padding: 12px 14px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  border-left: 4px solid var(--axis);
+}
+.f2o-odd.is-d {
+  border-left-color: var(--f2o-D-bar);
+}
+.f2o-odd.is-r {
+  border-left-color: var(--f2o-R-bar);
+}
+.f2o-odd-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+}
+a.dl.f2o-odd-value {
+  font-size: 28px;
+  font-weight: 700;
+  letter-spacing: -0.02em;
+  align-self: flex-start;
+  min-height: 40px;
+  line-height: 40px;
+}
+.f2o-odd-note {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+.f2o-details summary {
+  cursor: pointer;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  font-weight: 600;
+  font-size: 14px;
+  border-radius: 6px;
+}
+.f2o-details summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.eh-btn.f2o-more,
+.f2o-builder-actions .eh-btn {
+  min-height: 40px;
+  align-self: flex-start;
+}
+.eh-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+/* ---------- Paths ---------- */
+.f2o-comp {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.f2o-comp a.dl {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 40px;
+  padding: 0 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface-2);
+  text-decoration: none;
+  font-size: 13.5px;
+}
+.f2o-comp a.dl:hover {
+  border-color: var(--ink-2);
+}
+.f2o-comp-code {
+  font-weight: 700;
+}
+.f2o-comp-ev,
+.f2o-comp-p {
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.f2o-builder {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-top: 8px;
+  padding-top: 12px;
+  border-top: 1px solid var(--grid);
+}
+.f2o-tally {
+  position: relative;
+  display: flex;
+  height: 22px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.f2o-tally-d {
+  background: var(--f2o-D-bar);
+}
+.f2o-tally-r {
+  background: var(--f2o-R-bar);
+}
+.f2o-tally-open {
+  background: repeating-linear-gradient(135deg, var(--surface-2) 0 6px, var(--grid) 6px 12px);
+}
+.f2o-tally-mark {
+  position: absolute;
+  left: calc(269.5 / 538 * 100%);
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  background: var(--ink);
+}
+.f2o-tally-text {
+  font-size: 15px;
+  font-weight: 600;
+}
+.f2o-builder-status p {
+  line-height: 1.5;
+  font-size: 14px;
+}
+.f2o-builder-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.f2o-builder-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 8px 20px;
+}
+.f2o-builder-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+  padding: 6px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.f2o-builder-name {
+  min-width: 0;
+  flex: 1 1 140px;
+  font-size: 14px;
+}
+.f2o-seg3 {
+  display: inline-flex;
+  border: 1px solid var(--axis);
+  border-radius: 8px;
+  overflow: hidden;
+  flex: none;
+}
+.f2o-seg3-opt {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 64px;
+  min-height: 40px;
+  padding: 0 8px;
+  font-size: 13px;
+  font-weight: 600;
+  cursor: pointer;
+  background: var(--surface);
+  color: var(--ink);
+}
+.f2o-seg3-opt + .f2o-seg3-opt {
+  border-left: 1px solid var(--axis);
+}
+.f2o-seg3-opt input {
+  position: absolute;
+  opacity: 0;
+  inset: 0;
+  margin: 0;
+  cursor: pointer;
+}
+.f2o-seg3-opt:has(input:focus-visible) {
+  outline: 2px solid var(--accent);
+  outline-offset: -3px;
+}
+.f2o-seg3-opt.is-on {
+  background: var(--ink);
+  color: var(--surface);
+}
+.f2o-seg3-opt.is-d.is-on {
+  background: var(--D-4);
+  color: var(--fc-on-D-4);
+}
+.f2o-seg3-opt.is-r.is-on {
+  background: var(--R-4);
+  color: var(--fc-on-R-4);
+}
+
+/* ---------- Unit page ---------- */
+.f2o-tiles {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+  gap: 10px;
+}
+.f2o-tile {
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+.f2o-tile dt {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.f2o-tile dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 650;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 2px;
+}
+.f2o-tile-sub {
+  font-size: 12px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.f2o-steps {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  counter-reset: f2o-step;
+  display: flex;
+  flex-direction: column;
+}
+.f2o-step {
+  counter-increment: f2o-step;
+  padding: 10px 0 10px 34px;
+  border-bottom: 1px solid var(--grid);
+  position: relative;
+}
+.f2o-step::before {
+  content: counter(f2o-step);
+  position: absolute;
+  left: 0;
+  top: 9px;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: var(--surface-2);
+  border: 1px solid var(--axis);
+  font-size: 12px;
+  font-weight: 650;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  color: var(--ink);
+}
+.f2o-step-head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.f2o-step-label {
+  font-weight: 600;
+}
+.f2o-step-value {
+  font-weight: 650;
+}
+.f2o-step-body {
+  margin-top: 4px;
+  color: var(--ink-2);
+  line-height: 1.5;
+  max-width: 80ch;
+}
+.f2o-neighbors {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 24px;
+  font-size: 14px;
+}
+.f2o-cond {
+  margin: 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+.f2o-other {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+/* ---------- Source ---------- */
+.f2o-facts {
+  display: grid;
+  grid-template-columns: 220px 1fr;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 8px 0;
+  border-bottom: 1px solid var(--grid);
+  font-size: 14px;
+}
+.f2o-facts:last-of-type {
+  border-bottom: 0;
+}
+.f2o-facts dt {
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.f2o-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+.f2o-break {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .f2o-facts {
+    grid-template-columns: 1fr;
+    gap: 0 0;
+  }
+  .f2o-facts dd {
+    margin-bottom: 6px;
+  }
+  .f2o-total-n {
+    font-size: 26px;
+  }
+  .f2o-builder-list {
+    grid-template-columns: 1fr;
+  }
+}
+.f2o-tbl.f2o-split {
+  width: auto;
+}
+
+/* Flex children must be allowed to shrink below their content (wide SVGs and tables), or the page overflows on phones. */
+.f2o-page > *,
+.f2o-card > * {
+  min-width: 0;
+  max-width: 100%;
+}
+.f2o-snake,
+.f2o-hist {
+  overflow: hidden;
+}
+/* The first column (the row's name) stays in view while a table scrolls sideways. */
+.f2o-tbl thead th:first-child,
+.f2o-tbl tbody th[scope="row"] {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+}
+.f2o-tbl tbody th[scope="row"] {
+  background: var(--surface);
+}
+.f2o-tbl tr.is-tip > th[scope="row"] {
+  background: color-mix(in srgb, var(--accent) 8%, var(--surface));
+}
+.f2o-rank {
+  display: inline-block;
+  min-width: 2.2em;
+  color: var(--ink-2);
+  font-weight: 500;
+  font-variant-numeric: tabular-nums;
+}
+.f2o-outcomes {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(300px, 100%), 1fr));
+  gap: 10px;
+}
+.f2o-outcome {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  background: var(--surface-2);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.f2o-outcome-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 12px;
+  font-size: 14px;
+}
+.f2o-outcome-n {
+  font-weight: 700;
+}
+a.dl.f2o-outcome-win {
+  font-weight: 650;
+}
+a.dl.f2o-outcome-win.f2o-d {
+  color: var(--f2o-D-text);
+}
+a.dl.f2o-outcome-win.f2o-r {
+  color: var(--f2o-R-text);
+}
+.f2o-outcome-body {
+  margin: 0;
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 2px 10px;
+  font-size: 13.5px;
+  line-height: 1.6;
+}
+.f2o-outcome-body dt {
+  color: var(--ink-2);
+}
+.f2o-outcome-body dd {
+  margin: 0;
+}
+@media (max-width: 520px) {
+  .f2o-bar-col {
+    display: none;
+  }
+}
+.f2o-details summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.2em;
+  color: var(--ink-2);
+}
+.f2o-details[open] summary::before {
+  content: "▾";
+}
+
+/* Target size (WCAG 2.5.8): the state codes in the outcome cards and the snake readout's facts link. */
+.f2o-outcome-body a {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 24px;
+  text-align: center;
+}
+a.f2o-readout-facts {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}

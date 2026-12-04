@@ -1,0 +1,842 @@
+/* Office, year and balance-of-power pages (src/pages/OfficePage.tsx, YearPage.tsx, BalancePage.tsx and
+   src/components/office/*). Secondary text uses --ink-2 (not --muted) so it passes WCAG AA in both themes. */
+
+.oyb {
+  --oyb-soft: var(--ink-2);
+  --oyb-line: var(--grid);
+}
+.oyb h2 {
+  margin: 0;
+}
+.oyb-muted {
+  color: var(--oyb-soft, var(--ink-2));
+}
+.oyb-note {
+  color: var(--ink-2);
+  font-size: 13.5px;
+  max-width: 75ch;
+  margin-top: 10px;
+}
+.oyb-h3 {
+  font-size: 14px;
+  color: var(--ink);
+  margin: 0 0 8px;
+}
+.oyb-section {
+  margin-top: 28px;
+}
+.oyb-section > h2 {
+  font-size: 17px;
+  margin-bottom: 4px;
+}
+.oyb-section > .oyb-sub-lede {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin-bottom: 12px;
+  max-width: 75ch;
+}
+
+/* Party marker: coloured dot + letter in ink colour (party colours as text fail contrast in light mode). */
+.oyb-party {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  white-space: nowrap;
+  font-size: 12.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+a.oyb-party {
+  color: var(--ink-2);
+}
+.oyb-dot {
+  display: inline-block;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 0 1px color-mix(in srgb, var(--ink) 18%, transparent);
+}
+.oyb-cand {
+  display: inline-flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 6px;
+}
+.oyb-tag {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  border: 1px solid var(--border);
+  border-radius: 4px;
+  padding: 0 4px;
+}
+.oyb-more {
+  font-size: 12.5px;
+}
+.oyb-flip {
+  display: inline-block;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--ink);
+  border: 1.5px solid var(--ink-2);
+  border-radius: 999px;
+  padding: 1px 8px;
+  white-space: nowrap;
+}
+.oyb-flip a.dl {
+  text-decoration-line: none;
+}
+.oyb-flip a.dl:hover,
+.oyb-flip a.dl:focus-visible {
+  text-decoration-line: underline;
+}
+
+/* Contest cell */
+.oyb-contest {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 1px;
+}
+.oyb-sub {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* Load progress and problems */
+.oyb-progress {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  flex-wrap: wrap;
+  color: var(--ink-2);
+  font-size: 14px;
+  padding: 12px 0;
+  /* The same height loading and done (slot), so a finished load does not move the content below. */
+  min-height: 45px;
+  box-sizing: border-box;
+}
+.oyb-progress progress {
+  width: min(240px, 100%);
+  height: 8px;
+  accent-color: var(--accent);
+}
+.oyb-problems {
+  display: grid;
+  gap: 8px;
+  margin: 10px 0;
+  max-width: 75ch;
+  font-size: 14px;
+}
+.oyb-empty-card {
+  max-width: 75ch;
+  margin: 12px 0;
+}
+
+/* Year stepper */
+.oyb-stepper {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 0 0 14px;
+}
+.oyb-stepper .select {
+  min-height: 36px;
+}
+.oyb-stepper-label {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.oyb-step {
+  display: inline-flex;
+  align-items: center;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  font-weight: 600;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+a.oyb-step.dl {
+  text-decoration-line: none;
+}
+a.oyb-step.dl:hover,
+a.oyb-step.dl:focus-visible {
+  border-color: var(--accent);
+  text-decoration-line: underline;
+}
+.oyb-step-off {
+  color: var(--ink-2);
+  opacity: 0.5;
+}
+
+/* Stats row */
+.oyb-stats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 4px 0 14px;
+}
+.oyb-stat {
+  display: grid;
+  align-content: start;
+  gap: 2px;
+  min-width: 7.5rem;
+  max-width: 100%;
+  padding: 10px 14px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+}
+.oyb-stat-value {
+  font-size: 22px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+.oyb-stat-label {
+  font-size: 13px;
+  color: var(--ink-2);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.oyb-stat-sub {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+
+/* Toolbar: stage toggle and related links */
+.oyb-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 18px;
+  margin: 0 0 12px;
+  font-size: 14px;
+}
+.oyb-seg {
+  display: inline-flex;
+  flex-wrap: wrap;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 2px;
+  margin: 0;
+  background: var(--surface-2);
+  gap: 2px;
+}
+.oyb-seg button,
+.oyb-seg a,
+.oyb-seg > span {
+  font: inherit;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink-2);
+  background: transparent;
+  border: 0;
+  border-radius: 6px;
+  padding: 6px 12px;
+  min-height: 32px;
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+}
+.oyb-seg a.dl {
+  text-decoration-line: none;
+}
+.oyb-seg a.dl:hover {
+  color: var(--ink);
+  text-decoration-line: underline;
+}
+.oyb-seg button[aria-pressed="true"],
+.oyb-seg [aria-current="page"] {
+  background: var(--surface);
+  color: var(--ink);
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.12);
+}
+.oyb-seg button:focus-visible,
+.oyb-seg a:focus-visible,
+.oyb-sort:focus-visible,
+.oyb-scroll:focus-visible,
+.oyb-chip:focus-visible,
+.oyb-details > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Filters (selects) */
+.oyb-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  gap: 10px 16px;
+  margin: 0 0 12px;
+}
+.oyb-field {
+  display: grid;
+  gap: 4px;
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.oyb-field .select {
+  min-height: 36px;
+  min-width: 10rem;
+}
+
+/* Lists of links and chips */
+.oyb-links {
+  list-style: none;
+  padding: 0;
+  margin: 8px 0 16px;
+  display: grid;
+  gap: 8px;
+}
+.oyb-chips {
+  margin: 22px 0 6px;
+}
+.oyb-chips ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.oyb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+  padding: 3px 11px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  font-size: 13.5px;
+}
+a.oyb-chip.dl {
+  text-decoration-line: none;
+}
+a.oyb-chip.dl:hover {
+  border-color: var(--accent);
+}
+.oyb-chip-on {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 650;
+}
+.oyb-chip-n {
+  font-size: 12px;
+  font-variant-numeric: tabular-nums;
+  color: inherit;
+  opacity: 0.85;
+}
+
+/* Tables: a focusable scroll region with edge shadows that show there is more to the side. */
+.oyb-scroll {
+  position: relative; /* keeps visually hidden text inside the scroller from growing the page */
+  overflow-x: auto;
+  max-width: 100%;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left center /
+      32px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right center /
+      32px 100% no-repeat local,
+    radial-gradient(
+        farthest-side at 0 50%,
+        color-mix(in srgb, var(--ink) 22%, transparent),
+        transparent
+      )
+      left center / 12px 100% no-repeat scroll,
+    radial-gradient(
+        farthest-side at 100% 50%,
+        color-mix(in srgb, var(--ink) 22%, transparent),
+        transparent
+      )
+      right center / 12px 100% no-repeat scroll,
+    var(--surface);
+}
+.oyb-table {
+  width: 100%;
+  border-collapse: separate;
+  border-spacing: 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.oyb-table th,
+.oyb-table td {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--oyb-line, var(--grid));
+  white-space: nowrap;
+  vertical-align: top;
+  background: transparent;
+  position: static;
+}
+.oyb-table tbody tr:last-child > * {
+  border-bottom: 0;
+}
+.oyb-table thead th {
+  color: var(--ink-2);
+  font-weight: 650;
+  font-size: 13px;
+  background: var(--surface-2);
+  vertical-align: bottom;
+}
+.oyb-table tbody th {
+  font-weight: 600;
+  color: var(--ink);
+}
+.oyb-table tbody tr:hover > * {
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+.oyb-table .oyb-wrap {
+  white-space: normal;
+  min-width: 12rem;
+  max-width: 26rem;
+}
+.oyb-table td.oyb-empty {
+  white-space: normal;
+  color: var(--ink-2);
+  padding: 16px 12px;
+}
+.oyb-row-primary > * {
+  background: color-mix(in srgb, var(--surface-2) 45%, transparent);
+}
+.oyb-caption {
+  caption-side: top;
+  text-align: left;
+  font-weight: 650;
+  font-size: 14.5px;
+  padding: 10px 12px 8px;
+  color: var(--ink);
+}
+.oyb-al-left {
+  text-align: left !important;
+}
+.oyb-al-right {
+  text-align: right !important;
+}
+.oyb-al-center {
+  text-align: center !important;
+}
+.oyb-sort {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 2px 0;
+  margin: 0;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+  text-align: inherit;
+}
+.oyb-sort:hover {
+  color: var(--ink);
+}
+.oyb-sort-mark {
+  font-size: 10px;
+  opacity: 0.75;
+}
+th[aria-sort] .oyb-sort {
+  color: var(--ink);
+}
+
+/* Long tables on wide screens with a mouse: scroll inside, header stays in view. */
+@media (min-width: 720px) and (pointer: fine) {
+  .oyb-scroll.oyb-tall {
+    max-height: min(78vh, 980px);
+    overflow-y: auto;
+  }
+  .oyb-tall .oyb-table thead th {
+    position: sticky;
+    top: 0;
+    z-index: 1;
+    box-shadow: 0 1px 0 var(--border);
+  }
+}
+
+/* Touch: every link and control at least 40px tall. */
+@media (pointer: coarse) {
+  .oyb-table a.dl,
+  .oyb-table .oyb-sort {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .oyb-table th,
+  .oyb-table td {
+    padding-top: 2px;
+    padding-bottom: 2px;
+    vertical-align: middle;
+  }
+  .oyb-step,
+  .oyb-stepper .select,
+  .oyb-field .select,
+  .oyb-chip,
+  .oyb-seg button,
+  .oyb-seg a,
+  .oyb-links a.dl,
+  .oyb-source-list a,
+  .oyb-note a.dl,
+  .oyb-toolbar a.dl,
+  .oyb-stat a.dl {
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+  }
+  .oyb-details > summary {
+    min-height: 44px;
+  }
+}
+
+/* Source block */
+.oyb-sources {
+  margin-top: 28px;
+  font-size: 14px;
+}
+.oyb-sources h2 {
+  font-size: 15px;
+  margin-bottom: 8px;
+}
+.oyb-source-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 6px;
+}
+.oyb-source-list li {
+  overflow-wrap: anywhere;
+}
+.oyb-asof {
+  margin-top: 8px;
+  color: var(--ink-2);
+}
+
+/* Year page: federal cards and state sections */
+.oyb-cards {
+  display: grid;
+  gap: 12px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+}
+.oyb-fed {
+  display: grid;
+  gap: 8px;
+  align-content: start;
+}
+.oyb-fed h3 {
+  font-size: 15px;
+  color: var(--ink);
+  margin: 0;
+}
+.oyb-fed p {
+  font-size: 14px;
+  color: var(--ink-2);
+}
+.oyb-fed .oyb-big {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+.oyb-kv {
+  display: grid;
+  align-items: center;
+  grid-template-columns: auto 1fr;
+  gap: 4px 12px;
+  margin: 0;
+  font-size: 14px;
+}
+.oyb-kv dt {
+  color: var(--ink-2);
+}
+.oyb-kv dd {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.oyb-bar {
+  display: flex;
+  height: 10px;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.oyb-bar i {
+  display: block;
+  height: 100%;
+}
+.oyb-statebar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 12px;
+  margin: 0 0 12px;
+}
+.oyb-details {
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  margin: 0 0 8px;
+}
+.oyb-details > summary {
+  cursor: pointer;
+  padding: 10px 14px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+  list-style: none;
+  border-radius: 10px;
+}
+.oyb-details > summary::-webkit-details-marker {
+  display: none;
+}
+.oyb-details > summary::before {
+  content: "▸";
+  color: var(--ink-2);
+  width: 1em;
+  flex: none;
+}
+.oyb-details[open] > summary::before {
+  content: "▾";
+}
+.oyb-details > summary strong {
+  font-size: 15px;
+}
+.oyb-summary-facts {
+  color: var(--ink-2);
+  font-size: 13.5px;
+}
+.oyb-details-body {
+  padding: 4px 14px 14px;
+  display: grid;
+  gap: 12px;
+}
+.oyb-details-body h3 {
+  font-size: 14px;
+  color: var(--ink);
+  margin: 6px 0 0;
+}
+.oyb-contest-list {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.oyb-contest-list li {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 8px;
+  align-items: baseline;
+  padding: 4px 0;
+  border-bottom: 1px solid var(--grid);
+}
+.oyb-contest-list li:last-child {
+  border-bottom: 0;
+}
+.oyb-contest-list .oyb-what {
+  font-weight: 600;
+  min-width: min(16rem, 100%);
+}
+
+/* Balance page */
+.oyb-bal-tabs {
+  margin: 0 0 12px;
+}
+.oyb-bal-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin: 0 0 14px;
+}
+.oyb-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.oyb-status::before {
+  content: "";
+  width: 8px;
+  height: 8px;
+  border-radius: 2px;
+  background: var(--ink-2);
+  flex: none;
+}
+.oyb-status-called::before {
+  background: var(--ink);
+}
+.oyb-status-held::before {
+  background: transparent;
+  box-shadow: inset 0 0 0 1.5px var(--ink-2);
+}
+.oyb-status-leading::before {
+  background: repeating-linear-gradient(
+    45deg,
+    var(--ink-2) 0 2px,
+    transparent 2px 4px
+  );
+}
+.oyb-status-runoff::before,
+.oyb-status-undecided::before,
+.oyb-status-untracked::before {
+  background: var(--grid);
+  box-shadow: inset 0 0 0 1px var(--ink-2);
+}
+
+@media (max-width: 480px) {
+  .oyb-stat {
+    min-width: calc(50% - 5px);
+    flex: 1 1 calc(50% - 5px);
+    padding: 8px 10px;
+  }
+  .oyb-stat-value {
+    font-size: 19px;
+  }
+  .oyb-table th,
+  .oyb-table td {
+    padding-left: 8px;
+    padding-right: 8px;
+  }
+  .oyb-caption {
+    font-size: 14px;
+  }
+}
+
+/* Touch: every data link in these pages is a 40px target (cards, lists, detail panels, notes). */
+@media (pointer: coarse) {
+  .oyb a.dl,
+  .oyb a.xl {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+  }
+  .oyb-flip {
+    padding-top: 0;
+    padding-bottom: 0;
+  }
+  .oyb .eh-btn {
+    min-height: 40px;
+  }
+  .oyb-contest-list li {
+    padding: 0;
+  }
+}
+@media (max-width: 600px) {
+  .oyb-table .oyb-wrap {
+    min-width: 9rem;
+  }
+  .oyb-source-list li {
+    line-height: 1.35;
+  }
+}
+
+/* A tile number that scrolls to (and sorts) the table on the same page: looks like the linked numbers beside it. */
+.oyb-jump {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-align: left;
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 55%, transparent);
+  text-decoration-thickness: 1.5px;
+  text-underline-offset: 3px;
+}
+.oyb-jump:hover {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent);
+}
+.oyb-jump:focus-visible,
+.oyb-table-anchor:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.oyb-table-anchor {
+  scroll-margin-top: 72px;
+}
+.oyb-table-anchor:focus:not(:focus-visible) {
+  outline: none;
+}
+/* While many files load, this slot holds the place of the tiles and table so nothing painted below has to move. */
+.oyb-wait {
+  min-height: 100vh;
+}
+/* Year page: each state's row. A toggle button, then the state's name and its counts as links. */
+.oyb-state-head {
+  padding: 6px 14px 6px 6px;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 4px 12px;
+}
+.oyb-state-head strong {
+  font-size: 15px;
+}
+.oyb-state-toggle {
+  font: inherit;
+  font-size: 18px;
+  line-height: 1;
+  color: var(--ink-2);
+  background: none;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  min-width: 32px;
+  min-height: 32px;
+  cursor: pointer;
+  align-self: center;
+}
+.oyb-state-toggle:hover {
+  border-color: var(--border);
+  color: var(--ink);
+}
+.oyb-state-toggle:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .oyb-state-toggle {
+    min-width: 44px;
+    min-height: 44px;
+  }
+}
+.oyb-summary-facts a.dl {
+  color: var(--ink-2);
+}
+.oyb-scroll-hint {
+  color: var(--ink-2);
+  font-size: 12.5px;
+  margin: 0 0 6px;
+  text-align: right;
+}
+/* Year page: the offices table's estimated height while the state files load (rows × row height, capped as the
+   loaded table is when it scrolls inside). */
+.oyb-table-wait {
+  min-height: calc(var(--rows, 15) * 37px + 44px);
+}
+@media (pointer: coarse) {
+  .oyb-table-wait {
+    min-height: calc(var(--rows, 15) * 45px + 48px);
+  }
+}
+@media (min-width: 720px) and (pointer: fine) {
+  .oyb-table-wait {
+    min-height: min(calc(var(--rows, 15) * 37px + 44px), min(78vh, 980px));
+  }
+}

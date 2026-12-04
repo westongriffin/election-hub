@@ -1,9 +1,13 @@
-import { useCallback, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
+import "../styles/maps-tables.css";
 
 export type TipState = { x: number; y: number; content: ReactNode } | null;
 
-/** Floating tooltip anchored to the pointer. Call `show(event, content)` from pointer handlers and `hide()` on leave. */
+/**
+ * Floating tooltip state. Call `show(point, content)` from pointer handlers (or from onFocus with the centre of the
+ * focused mark, so keyboard users see the same facts) and `hide()` on leave / blur. Escape hides it (WCAG 1.4.13).
+ */
 export function useTooltip() {
   const [tip, setTip] = useState<TipState>(null);
   const show = useCallback((e: { clientX: number; clientY: number }, content: ReactNode) => {
@@ -13,15 +17,65 @@ export function useTooltip() {
   return { tip, show, hide };
 }
 
-export function Tooltip({ tip }: { tip: TipState }) {
-  if (!tip) return null;
-  const vw = window.innerWidth;
-  const vh = window.innerHeight;
-  const left = tip.x + 16 + 280 > vw ? Math.max(8, tip.x - 16 - 280) : tip.x + 16;
-  const top = tip.y + 12 + 160 > vh ? Math.max(8, tip.y - 12 - 160) : tip.y + 12;
+/** The centre of an element in client coordinates, for showing a tooltip at a keyboard-focused mark. */
+export function centreOf(el: Element): { clientX: number; clientY: number } {
+  const r = el.getBoundingClientRect();
+  return { clientX: r.left + r.width / 2, clientY: r.top + r.height / 2 };
+}
+
+const GAP_X = 16;
+const GAP_Y = 12;
+const EDGE = 8;
+
+/**
+ * The floating box. It is never a live region (it used to be role="status", which re-announced on every mouse move).
+ * - Without `id`: decorative (aria-hidden); the same facts must be in the control's name or description.
+ * - With `id`: role="tooltip", always mounted (hidden while closed) so a control can point at it with aria-describedby.
+ * Escape dismisses the current tip; the next show() brings it back.
+ */
+export function Tooltip({ tip, id }: { tip: TipState; id?: string }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const [dismissed, setDismissed] = useState<TipState>(null);
+  const visible = tip != null && dismissed !== tip;
+
+  useEffect(() => {
+    if (!tip) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setDismissed(tip);
+    };
+    document.addEventListener("keydown", onKey);
+    return () => document.removeEventListener("keydown", onKey);
+  }, [tip]);
+
+  // Place it beside the point, flipped and clamped to the viewport using its real size.
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (!el || !tip || !visible) return;
+    const vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = window.innerHeight;
+    const w = el.offsetWidth;
+    const h = el.offsetHeight;
+    let left = tip.x + GAP_X + w > vw - EDGE ? tip.x - GAP_X - w : tip.x + GAP_X;
+    let top = tip.y + GAP_Y + h > vh - EDGE ? tip.y - GAP_Y - h : tip.y + GAP_Y;
+    left = Math.max(EDGE, Math.min(left, vw - w - EDGE));
+    top = Math.max(EDGE, Math.min(top, vh - h - EDGE));
+    el.style.left = `${left}px`;
+    el.style.top = `${top}px`;
+  }, [tip, visible]);
+
+  if (typeof document === "undefined") return null;
+  if (!tip && !id) return null;
   return createPortal(
-    <div className="tip" style={{ left, top }} role="status">
-      {tip.content}
+    <div
+      ref={ref}
+      id={id}
+      className="tip mt-tip"
+      role={id ? "tooltip" : undefined}
+      aria-hidden={id ? undefined : true}
+      hidden={!visible}
+      style={tip ? { left: tip.x + GAP_X, top: tip.y + GAP_Y } : undefined}
+    >
+      {tip?.content}
     </div>,
     document.body,
   );

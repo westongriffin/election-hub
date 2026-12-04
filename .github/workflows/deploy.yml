@@ -2,8 +2,11 @@ name: Deploy
 
 # Builds the site and publishes it to GitHub Pages (election.wes-griffin.com).
 # Data refreshes once a day, on the first run at or after 7 a.m. Central (scripts/polls-due.mjs):
-#   - the unofficial 2026 results (Open America + Wikipedia race calls), until Open America marks the count final;
-#   - the 2028 polls (Wikipedia, VoteHub, PollCheck, FEC).
+#   - the unofficial 2026 results (Open America + Wikipedia race calls), until Open America marks the count final,
+#     with the 2026 race files, recent statewide contests (Wikipedia) and MEDSL's 2026 local returns;
+#   - the 2028 polls (Wikipedia, VoteHub, PollCheck, FEC), approval, prediction markets, primary calendar,
+#     down-ballot seats and the daily forecast snapshot.
+# Historical data (races, statewide, local 2016-2024, county) is built locally and committed; see README.
 # The crons are 7:05 a.m. Central in summer (12:05 UTC) and winter (13:05 UTC), plus two later catch-up runs in
 # case GitHub delays or drops one. A scheduled run with nothing due stops after the check job (no deploy).
 # Pushes deploy the data already published; a manual run refreshes both.
@@ -51,9 +54,12 @@ jobs:
     needs: check
     if: github.event_name != 'schedule' || needs.check.outputs.live == 'true' || needs.check.outputs.polls == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 40
     steps:
       - uses: actions/checkout@v5
+        with:
+          # fetch-local.mjs reads MEDSL's repository listing with git; the project itself needs no history.
+          fetch-depth: 1
 
       - uses: actions/setup-node@v5
         with:
@@ -111,6 +117,63 @@ jobs:
           # Optional free api.data.gov key for the FEC candidate data; the public DEMO_KEY is used when unset.
           FEC_API_KEY: ${{ secrets.FEC_API_KEY }}
         run: npm run data:polls
+
+      # The 2026 results feed the per-state race files and the people/search catalog.
+      - name: Rebuild 2026 races from the refreshed results
+        if: needs.check.outputs.live == 'true'
+        timeout-minutes: 5
+        continue-on-error: true
+        run: node scripts/build-races.mjs --live
+
+      # Statewide contests of this year and last (Wikipedia), and MEDSL's 2026 local returns as states publish them.
+      - name: Refresh recent statewide and local contests
+        if: needs.check.outputs.live == 'true'
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          node scripts/fetch-statewide.mjs --recent || echo "statewide refresh failed; keeping committed files"
+          node scripts/fetch-local.mjs --years 2026 || echo "local refresh failed; keeping committed files"
+
+      # Files that grow or keep history between runs (forecast history, market prices) start from the deployed copies,
+      # so a day's data is not lost when the next run starts from the committed files.
+      - name: Seed the 2028 extras from the deployed site
+        run: |
+          for f in forecast-history markets approval primaries-2028 downballot-2028; do
+            if curl -fsSL --max-time 30 "https://election.wes-griffin.com/data/$f.json" -o "/tmp/$f.json" \
+              && node -e '
+                const d = require(process.argv[1]); let c = null;
+                try { c = require(process.argv[2]); } catch {}
+                const t = (x) => Date.parse(x?.generatedAt ?? "") || 0;
+                if (c && t(c) > t(d)) process.exit(1);' "/tmp/$f.json" "$PWD/public/data/$f.json"; then
+              cp "/tmp/$f.json" "public/data/$f.json"; echo "$f: seeded from the deployed file"
+            else
+              echo "$f: using the committed file"
+            fi
+          done
+
+      # Approval, prediction markets, primary calendar, down-ballot seats, and today's forecast snapshot.
+      # Also after a live-results refresh: downballot-2028.json takes the 2026 winners from the live file, so race
+      # calls reach the 2028 seat lists the same day.
+      - name: Refresh 2028 extras and the forecast history
+        if: needs.check.outputs.polls == 'true' || needs.check.outputs.live == 'true'
+        timeout-minutes: 8
+        continue-on-error: true
+        run: |
+          node scripts/fetch-2028-extras.mjs || echo "extras refresh failed; keeping previous files"
+          node scripts/forecast-snapshot.mjs --no-backfill || echo "snapshot failed; keeping previous history"
+
+      # Always: the office/year summaries, people shards, search index and offices list are derived files that are
+      # not committed (see .gitignore); this also writes person ids into the race files refreshed above.
+      - name: Rebuild baselines, catalog and search
+        timeout-minutes: 5
+        run: |
+          npm run data:baselines
+          node scripts/build-catalog.mjs
+
+      # Never blocks the deploy (the committed data passed it); prints problems in the run log.
+      - name: Validate the data
+        continue-on-error: true
+        run: node scripts/validate-data.mjs --quiet
 
       - run: npm run build
 

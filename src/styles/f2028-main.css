@@ -1,0 +1,675 @@
+/* Main 2028 page (src/pages/Forecast2028.tsx), its components (src/components/forecast/*) and the embed
+   (src/pages/F2028Embed.tsx). New classes are .fcm-*; a few rules refine the .fc-* classes in styles.css
+   for drill links. Colors come from the site variables and the ramp the page root sets inline. */
+
+/* ---------- Sticky count and map ---------- */
+/* The wrapper sticks (a sticky child inside a same-height wrapper would not). */
+.fcm-evwrap {
+  position: sticky;
+  top: 0;
+  z-index: 20;
+}
+.fcm-evwrap > .fc-evbar {
+  position: static;
+}
+/* Wide and tall screens: the map card sticks under the count while the taller scenario panel scrolls past it,
+   so there is no blank block beside the panel and the map stays in view while the sliders move. */
+@media (min-width: 880px) and (min-height: 820px) {
+  .fcm-page .fcm-top > .fc-map-card {
+    position: sticky;
+    top: calc(var(--fcm-ev-h, 110px) + 8px);
+    z-index: 1;
+  }
+}
+
+/* ---------- EV bar links ---------- */
+.fc-evbar a.dl {
+  border-radius: 4px;
+}
+.fcm-ev-num {
+  text-decoration-thickness: 2px;
+  text-underline-offset: 5px;
+}
+.fcm-ev-track .fc-ev-seg {
+  display: block;
+  height: 100%;
+  text-decoration: none;
+  cursor: pointer;
+}
+.fcm-ev-track .fc-ev-seg:hover {
+  filter: brightness(1.08) saturate(1.1);
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.fc-ev-meta a.dl {
+  color: inherit;
+}
+.fc-ev-meta a.fc-d,
+.fc-ev-meta a.fc-r {
+  color: inherit;
+}
+.fc-ev-meta a.fc-d strong {
+  color: var(--D-text, var(--D));
+}
+.fc-ev-meta a.fc-r strong {
+  color: var(--R-text, var(--R));
+}
+
+/* ---------- Map ---------- */
+.fcm-ring {
+  pointer-events: none;
+}
+.us-map.fc-map .fcm-ring .fcm-ring-outer {
+  fill: none;
+  stroke: var(--surface);
+  stroke-width: 6px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.us-map.fc-map .fcm-ring .fcm-ring-inner {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 2.5px;
+  vector-effect: non-scaling-stroke;
+  stroke-linejoin: round;
+}
+.fc-map path[role="button"]:focus,
+.fc-map .fc-tile:focus {
+  outline: none;
+}
+.fc-map text {
+  paint-order: normal;
+}
+/* Phones: large labels on the big states only (styles.css hides the 11-unit labels below 600px). */
+.fc-map.fcm-narrow text {
+  display: inline;
+  font-weight: 700;
+}
+ul.fcm-legend {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+}
+.fcm-legend .fc-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  white-space: nowrap;
+}
+
+/* ---------- Rating picker ---------- */
+.fcm-pick-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.fcm-pick-open {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  min-height: 32px;
+  margin-top: 2px;
+  font-size: var(--fs-sm, 13.5px);
+  font-weight: 600;
+}
+.fcm-pick-close {
+  flex: none;
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink);
+  font-size: 20px;
+  line-height: 1;
+  cursor: pointer;
+}
+.fcm-pick-close:hover {
+  background: var(--surface);
+}
+.fcm-pick-close:focus-visible,
+.fcm-pick-open:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (pointer: coarse), (max-width: 520px) {
+  .fcm-pick-close {
+    width: 44px;
+    height: 44px;
+  }
+  .fcm-pick-open {
+    min-height: 44px;
+  }
+}
+
+/* ---------- Projection table and list ---------- */
+.fc-table tbody th[scope="row"] {
+  text-align: left;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.fc-table tr.fc-tp th {
+  background: var(--surface-2);
+  box-shadow: inset 3px 0 0 var(--ink);
+}
+a.fcm-chip-link {
+  text-decoration: none;
+  display: inline-block;
+  border-radius: 999px;
+}
+a.fcm-chip-link:hover .fc-chip,
+a.fcm-chip-link:focus-visible .fc-chip {
+  box-shadow: 0 0 0 2px var(--ink);
+}
+a.fc-tag {
+  text-decoration: none;
+}
+a.fc-tag:hover {
+  color: var(--ink);
+  border-color: var(--ink);
+}
+.fc-table td a.dl,
+.fc-plist-facts a.dl:not(.fc-d):not(.fc-r):not(.muted) {
+  color: inherit;
+}
+.fc-plist-name a.dl {
+  color: var(--ink);
+}
+.fcm-fold {
+  padding: 0 !important;
+}
+.fcm-fold > details > summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 44px;
+  padding: 6px 4px;
+  cursor: pointer;
+  list-style: none;
+  font-size: var(--fs-sm, 13.5px);
+  border-radius: 6px;
+}
+.fcm-fold > details > summary::-webkit-details-marker {
+  display: none;
+}
+.fcm-fold > details > summary:hover {
+  background: var(--surface-2);
+}
+.fcm-fold > details > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fcm-fold-hint {
+  flex: none;
+  font-weight: 600;
+  color: var(--ink-2);
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  padding: 2px 10px;
+}
+.fcm-fold-hint::after {
+  content: " ▾";
+}
+.fcm-fold > details[open] .fcm-fold-hint {
+  font-size: 0;
+  padding: 2px 10px;
+}
+.fcm-fold > details[open] .fcm-fold-hint::after {
+  content: "Hide ▴";
+  font-size: var(--fs-sm, 13.5px);
+}
+.fcm-fold > details > .fc-plist {
+  border-left: 3px solid var(--border);
+  margin: 0 0 8px 4px;
+  padding-left: 6px;
+}
+.fcm-fold > details > .fc-plist > li:last-child {
+  border-bottom: 0;
+}
+
+/* ---------- Polls ---------- */
+.fc-polls tbody th[scope="row"] {
+  white-space: normal;
+  min-width: 9rem;
+}
+a.fcm-src {
+  font-size: var(--fs-xs, 12.5px);
+  font-weight: 500;
+}
+.fcm-state-polls {
+  border-top: 1px solid var(--border);
+}
+.fcm-state-polls > summary {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  padding: 6px 2px;
+  cursor: pointer;
+  font-size: var(--fs-sm, 13.5px);
+  border-radius: 6px;
+}
+.fcm-state-polls > summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.2em;
+  color: var(--ink-2);
+}
+.fcm-state-polls[open] > summary::before {
+  content: "▾";
+}
+.fcm-state-polls > summary::-webkit-details-marker {
+  display: none;
+}
+.fcm-state-polls > summary {
+  list-style: none;
+}
+.fcm-state-polls > summary:hover {
+  background: var(--surface-2);
+}
+.fcm-state-polls > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fcm-state-polls-link {
+  margin: 2px 0 6px;
+  color: var(--ink-2);
+}
+
+/* ---------- Nomination cards ---------- */
+.fcm-nom-list .fcm-nom-name {
+  font-weight: 600;
+}
+.fcm-nom-list .fcm-nom-pct {
+  text-align: right;
+}
+.fcm-nom-scale {
+  margin-top: 8px;
+}
+@media (max-width: 420px) {
+  .fc-nom-list.fcm-nom-list li {
+    grid-template-columns: minmax(0, 1fr) 52px;
+    row-gap: 2px;
+  }
+  .fcm-nom-list .fcm-nom-name {
+    grid-column: 1 / -1;
+  }
+}
+
+/* ---------- Scenario panel ---------- */
+.fcm-regions {
+  margin: 4px 0 10px;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+.fcm-regions > summary {
+  display: block;
+  padding: 11px 0;
+  min-height: 44px;
+  box-sizing: border-box;
+  cursor: pointer;
+  font-weight: 600;
+  font-size: var(--fs-sm, 13.5px);
+  list-style: none;
+  border-radius: 6px;
+}
+.fcm-regions > summary::-webkit-details-marker {
+  display: none;
+}
+.fcm-regions > summary::before {
+  content: "▸";
+  display: inline-block;
+  width: 1.1em;
+  color: var(--ink-2);
+}
+.fcm-regions[open] > summary::before {
+  content: "▾";
+}
+.fcm-regions > summary .muted {
+  font-weight: 400;
+}
+.fcm-regions > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fcm-regions > .fc-sliders {
+  padding-bottom: 8px;
+}
+.fc-slider-head label.fc-label {
+  cursor: pointer;
+}
+
+/* ---------- More 2028 ---------- */
+.fcm-more-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  gap: 10px;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 260px), 1fr));
+}
+a.fcm-more-card {
+  display: grid;
+  gap: 4px;
+  height: 100%;
+  min-height: 44px;
+  padding: 12px 14px;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  background: var(--surface);
+  color: var(--ink);
+  text-decoration: none;
+}
+a.fcm-more-card:hover {
+  background: var(--surface-2);
+  border-color: color-mix(in srgb, var(--accent) 45%, var(--border));
+}
+.fcm-more-title {
+  font-weight: 650;
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 60%, transparent);
+  text-underline-offset: 3px;
+}
+a.fcm-more-card:hover .fcm-more-title,
+a.fcm-more-card:focus-visible .fcm-more-title {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent);
+}
+.fcm-more-title::after {
+  content: " →";
+  color: var(--ink-2);
+}
+.fcm-more-text {
+  font-size: var(--fs-sm, 13.5px);
+  color: var(--ink-2);
+  line-height: 1.4;
+}
+
+/* ---------- Download and embed ---------- */
+.fcm-share-grid {
+  display: grid;
+  gap: 16px 28px;
+}
+@media (min-width: 880px) {
+  .fcm-share-grid {
+    grid-template-columns: 1fr 1.3fr;
+  }
+}
+.fcm-share h3 {
+  margin: 0 0 4px;
+  font-size: var(--fs-md, 14px);
+}
+.fcm-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px 10px;
+  margin: 8px 0;
+}
+.fcm-row .select {
+  max-width: 100%;
+}
+.fcm-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+.fcm-code {
+  display: block;
+  width: 100%;
+  font: 12.5px/1.45 ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  color: var(--ink);
+  background: var(--surface-2);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 10px;
+  resize: vertical;
+  overflow-wrap: anywhere;
+}
+.fcm-code:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+.fcm-preview {
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  padding-top: 10px;
+}
+.fcm-preview-frame {
+  overflow-x: auto;
+  padding: 8px;
+  background: repeating-conic-gradient(var(--surface-2) 0 25%, var(--surface) 0 50%) 0 0 / 16px 16px;
+  border-radius: 8px;
+}
+.fcm-preview-frame iframe {
+  display: block;
+  background: transparent;
+  box-shadow: var(--shadow);
+  border-radius: 6px;
+}
+@media (max-width: 600px) {
+  .fcm-share .fc-btn,
+  .fcm-share .seg button,
+  .fcm-share .select {
+    min-height: 44px;
+  }
+}
+
+/* ---------- Embed (#/2028/embed) ---------- */
+.fcm-embed {
+  min-height: 100vh;
+  box-sizing: border-box;
+  padding: 10px 12px 8px;
+  background: var(--fcm-e-page);
+  color: var(--fcm-e-ink);
+  font-size: 14px;
+}
+.fcm-e-link {
+  display: block;
+  color: inherit;
+  text-decoration: none;
+  border-radius: 8px;
+}
+.fcm-e-link:focus-visible {
+  outline: 2px solid var(--fcm-e-D);
+  outline-offset: 2px;
+}
+.fcm-e-link:hover .fcm-e-open {
+  text-decoration: underline;
+}
+.fcm-e-title {
+  margin: 0;
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+}
+.fcm-e-sub {
+  margin: 1px 0 6px;
+  color: var(--fcm-e-ink2);
+  font-size: 13px;
+}
+.fcm-e-nums {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: baseline;
+  gap: 6px;
+  font-variant-numeric: tabular-nums;
+}
+.fcm-e-side {
+  font-weight: 600;
+  min-width: 0;
+}
+.fcm-e-side strong {
+  font-size: 26px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
+}
+.fcm-e-side.D strong {
+  color: var(--fcm-e-D);
+}
+.fcm-e-side.R {
+  text-align: right;
+}
+.fcm-e-side.R strong {
+  color: var(--fcm-e-R);
+}
+.fcm-e-mid {
+  color: var(--fcm-e-ink2);
+  font-size: 12.5px;
+  text-align: center;
+}
+.fcm-e-track {
+  position: relative;
+  display: flex;
+  height: 14px;
+  margin: 4px 0;
+  border-radius: 5px;
+  overflow: hidden;
+  background: var(--mid);
+}
+.fcm-e-seg {
+  display: block;
+  height: 100%;
+  border-right: 1px solid var(--fcm-e-page);
+  box-sizing: border-box;
+}
+.fcm-e-seg.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--fc-hatch) 0 2px, transparent 2px 6px) !important;
+}
+.fcm-e-270 {
+  position: absolute;
+  left: 50%;
+  top: 0;
+  bottom: 0;
+  width: 2px;
+  transform: translateX(-1px);
+  background: var(--fcm-e-ink);
+}
+.fcm-e-meta {
+  margin: 0 0 4px;
+  color: var(--fcm-e-ink2);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+}
+.fcm-e-map svg {
+  display: block;
+  width: 100%;
+  height: auto;
+}
+/* Narrow frames: the small states and districts as chips under the map (the 11-unit tiles would be unreadable). */
+.fcm-e-chips {
+  list-style: none;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 3px;
+  margin: 2px 0 0;
+  padding: 0;
+}
+.fcm-e-chips li {
+  padding: 1px 5px;
+  border-radius: 4px;
+  font-size: 11.5px;
+  font-weight: 600;
+  line-height: 1.5;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.fcm-e-chips li.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--fc-hatch) 0 2px, transparent 2px 6px) !important;
+}
+.fcm-e-foot {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 12px;
+  margin: 4px 0 0;
+  color: var(--fcm-e-muted);
+  font-size: 11.5px;
+}
+.fcm-e-foot a {
+  color: var(--fcm-e-D);
+}
+.fcm-e-brand {
+  font-weight: 700;
+  color: var(--fcm-e-ink2);
+}
+.fcm-e-open {
+  color: var(--fcm-e-D);
+  font-weight: 600;
+}
+@media (max-width: 420px) {
+  .fcm-e-side strong {
+    font-size: 22px;
+  }
+  .fcm-e-nums {
+    grid-template-columns: 1fr 1fr;
+  }
+  .fcm-e-mid {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+}
+
+.fcm-top + .fcm-rest {
+  margin-top: 16px;
+}
+/* Jumps (skip link, in-page links, focus) land below the sticky count. */
+.fcm-page .card,
+.fcm-page details {
+  scroll-margin-top: calc(var(--fcm-ev-h, 110px) + 12px);
+}
+/* Phones: the count is about 190px tall there, a quarter of the screen, so it scrolls with the page. */
+@media (max-width: 600px), (max-height: 560px) {
+  .fcm-evwrap {
+    position: static;
+  }
+  .fcm-page .card,
+  .fcm-page details {
+    scroll-margin-top: 12px;
+  }
+}
+
+/* Target size (WCAG 2.5.8): short links that sit next to other links get a 24 px tall hit area. */
+.fcm-page a.fc-ev-name,
+.fcm-page .fc-ev-meta a,
+.fcm-page a.fcm-nom-pct,
+.fcm-page a.fc-nowrap {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+.fcm-page .fc-legend-item a {
+  display: inline-block;
+  min-height: 24px;
+  line-height: 24px;
+}
+
+/* Touch (and phones): 40px targets in the projection list/table and the nomination cards. Links that are rows or
+   cells of their own grow to 40px; links inside a sentence get 40px of hit area from vertical padding, which does
+   not change the line box. */
+@media (pointer: coarse) {
+  .fc-plist-name a.dl,
+  .fc-plist-facts a.dl,
+  .fc-table tbody a.dl,
+  .fc-nom-list a.dl,
+  .fc-nom h2 a.dl {
+    display: inline-flex;
+    align-items: center;
+    min-height: 40px;
+    line-height: 1.3;
+  }
+  .fc-plist li {
+    gap: 0;
+    padding-block: 4px;
+  }
+  .fc-plist-facts {
+    row-gap: 0;
+  }
+  .fc-nom .card-head p a.dl {
+    padding-block: 12px;
+  }
+  .fc-nom-list {
+    gap: 0;
+  }
+}

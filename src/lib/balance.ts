@@ -198,7 +198,7 @@ function senateChamber(year: number): Chamber | null {
     runoff,
     untracked: 0,
     before: prev ? { D: prev.D, R: prev.R, I: prev.I, O: prev.O } : undefined,
-    note: "Seats not up are holders from election winners through 2024, matched by Senate class; 2026 seats as projected or leading.",
+    note: "Seats not up are holders from election winners through 2024, matched by Senate class; 2026 seats as called (media calls recorded on Wikipedia) or leading in the count so far.",
   };
   checkTotal(c);
   return c;
@@ -241,7 +241,7 @@ function houseChamber(year: number): Chamber | null {
     runoff,
     untracked: 0,
     before: prevH ? { D: prevH.seats.D, R: prevH.seats.R, I: prevH.seats.I, O: prevH.seats.L + prevH.seats.G + prevH.seats.O } : undefined,
-    note: "Projected seats from media calls recorded on Wikipedia; leading seats from the count so far.",
+    note: "Called seats from media calls recorded on Wikipedia; leading seats from the count so far.",
   };
   checkTotal(c);
   return c;
@@ -249,8 +249,9 @@ function houseChamber(year: number): Chamber | null {
 
 /**
  * Governors elected in odd years (KY, LA, MS in the year before a presidential election; NJ, VA the year after).
- * The dataset follows even-year federal cycles and never includes them, so every view uses this table of the
- * odd-year winners: an even year's governor is the winner of the latest odd-year election before it.
+ * The history dataset (src/data/elections.json) follows even-year federal cycles and does not include them (the
+ * odd-year contests are in data/statewide/XX.json, shown on the governor and year pages), so the balance views use
+ * this table of the odd-year winners: an even year's governor is the winner of the latest odd-year election before it.
  * Update it after each odd-year election (next: KY, LA and MS in 2027, NJ and VA in 2029).
  * Party is the winner's party when elected (Buddy Roemer, LA, switched from D to R in March 1991, after the 1990 cycle).
  */
@@ -418,7 +419,7 @@ function governorsChamber(year: number): Chamber | null {
     final: year !== LIVE_YEAR,
     note:
       year === LIVE_YEAR
-        ? "2026 races as projected or leading; other governors from their last election (KY, LA, MS, NJ and VA from a table of odd-year winners)."
+        ? "2026 races as called (media calls recorded on Wikipedia) or leading; other governors from their last election (KY, LA, MS, NJ and VA from a table of odd-year winners)."
         : "Governors in office after the election, from election winners. KY, LA, MS, NJ and VA elect governors in odd years; theirs come from a table of odd-year winners.",
   };
   checkTotal(c);

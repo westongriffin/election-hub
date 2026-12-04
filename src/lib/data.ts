@@ -1,9 +1,11 @@
-import raw from "../data/elections.json";
+import { loadDataset } from "./datasetFile";
 import type { Dataset, Office, Party, PartyVotes, StateCycle, UsCycle } from "./types";
 import { getSnapshot } from "./liveStore";
 import { PARTIES as LIVE_PARTIES, contestLead, summarizeHouse, type LiveFile, type LiveState } from "./live";
 
-export const dataset = raw as unknown as Dataset;
+// The history dataset is fetched as JSON (see datasetFile.ts) and awaited here, at module top level: a page chunk that
+// imports this module finishes loading only once the data has arrived, so every accessor below stays synchronous.
+export const dataset = (await loadDataset()) as Dataset;
 
 /** Certified cycles only. The live 2026 cycle is appended by `yearsFor` while live data is loaded. */
 export const YEARS = dataset.meta.years;
@@ -38,7 +40,7 @@ export const OFFICE_META: Record<Office, { label: string; short: string; note: s
   governor: {
     label: "Governor",
     short: "Governor",
-    note: "State-level. Most governors are elected in midterm years; 1976 onward (Wikipedia results tables before 2006), plus the live 2026 count. KY, LA, MS, NJ and VA elect governors in odd years and are not shown.",
+    note: "State-level. Most governors are elected in midterm years; 1976 onward (Wikipedia results tables before 2006), plus the live 2026 count. KY, LA, MS, NJ and VA elect governors in odd years: those races (1977 onward) are on the governor and year pages, but the even-year map, charts and totals here do not count them.",
   },
   legislature: {
     label: "State legislature",

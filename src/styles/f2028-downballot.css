@@ -1,0 +1,1004 @@
+/* 2028 Senate, governor and House maps (#/2028/senate, /governor, /house). Owned by src/pages/F2028Downballot.tsx and
+   src/components/f2028down/*. Every rule is scoped to .db-* classes. */
+
+/* Rating ramp: the presidential map's shades (src/components/forecast/colors.ts), with step 3 darkened in light mode so
+   white text on it passes WCAG AA (white on #1f66bd 5.7:1, on #c4302f 5.5:1). */
+.db-page {
+  --db-D-4: #184f95;
+  --db-D-3: #1f66bd;
+  --db-D-2: #6da7ec;
+  --db-D-1: #b7d3f6;
+  --db-mid: #bdbaad;
+  --db-R-1: #f6c3c2;
+  --db-R-2: #ef8a89;
+  --db-R-3: #c4302f;
+  --db-R-4: #a52a29;
+  --db-on-strong: #ffffff;
+  --db-on-soft: #0b0b0b;
+  --db-hatch: rgba(255, 255, 255, 0.6);
+  --db-none: var(--map-none, #e6e5df);
+  --db-hold-D: color-mix(in srgb, var(--D) 22%, var(--surface-2));
+  --db-hold-R: color-mix(in srgb, var(--R) 22%, var(--surface-2));
+  --db-tile: 30px;
+}
+:root[data-theme="dark"] .db-page {
+  --db-D-4: #9ec5f4;
+  --db-D-3: #5598e7;
+  --db-D-2: #256abf;
+  --db-D-1: #1c4a80;
+  --db-mid: #6b6962;
+  --db-R-1: #6e2a2a;
+  --db-R-2: #b03a3a;
+  --db-R-3: #e66767;
+  --db-R-4: #f3a9a8;
+  --db-on-strong: #0b0b0b;
+  --db-on-soft: #f0efec;
+  --db-hatch: rgba(11, 11, 11, 0.55);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) .db-page {
+    --db-D-4: #9ec5f4;
+    --db-D-3: #5598e7;
+    --db-D-2: #256abf;
+    --db-D-1: #1c4a80;
+    --db-mid: #6b6962;
+    --db-R-1: #6e2a2a;
+    --db-R-2: #b03a3a;
+    --db-R-3: #e66767;
+    --db-R-4: #f3a9a8;
+    --db-on-strong: #0b0b0b;
+    --db-on-soft: #f0efec;
+    --db-hatch: rgba(11, 11, 11, 0.55);
+  }
+}
+@media (pointer: coarse) {
+  .db-page {
+    --db-tile: 40px;
+  }
+}
+
+.db-page {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.db-page > *,
+.db-card > * {
+  min-width: 0;
+}
+.db-page > h1 {
+  margin: 0;
+}
+.db-card {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+}
+.db-h2 {
+  font-size: 17px;
+  margin: 0;
+  color: var(--ink);
+}
+.db-h3 {
+  font-size: 15px;
+  margin: 0 0 4px;
+}
+.db-h2:focus {
+  outline: none;
+}
+.db-h2:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+  border-radius: 4px;
+}
+.db-lead {
+  max-width: 75ch;
+  color: var(--ink-2);
+}
+
+/* Map tabs */
+.db-tabs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.db-page a.db-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 40px;
+  padding: 6px 14px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--surface);
+  color: var(--ink);
+  font-weight: 600;
+  text-decoration: none;
+}
+.db-page a.db-tab:hover {
+  background: var(--surface-2);
+}
+.db-page a.db-tab[aria-current="page"] {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+/* Fills: text color on a rating shade */
+.db-on-strong {
+  color: var(--db-on-strong);
+  fill: var(--db-on-strong);
+}
+.db-on-soft {
+  color: var(--db-on-soft);
+  fill: var(--db-on-soft);
+}
+
+/* Chamber summary */
+.db-totals {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: end;
+  gap: 12px;
+}
+.db-total {
+  display: grid;
+  gap: 0;
+}
+.db-total.T {
+  text-align: center;
+}
+.db-total.R {
+  text-align: right;
+}
+.db-page a.db-total-n {
+  font-size: 34px;
+  font-weight: 700;
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+.db-total.D a.db-total-n {
+  color: var(--D-text);
+}
+.db-total.R a.db-total-n {
+  color: var(--R-text);
+}
+.db-total-l {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.db-bar {
+  position: relative;
+  display: flex;
+  height: 28px;
+  border-radius: 6px;
+  overflow: hidden;
+  background: var(--surface-2);
+}
+.db-bar-seg {
+  height: 100%;
+  box-shadow: inset -1px 0 0 var(--surface);
+}
+/* Seats not up: pale party tint with stripes, so they never read as a rating shade. */
+.db-bar-seg.hold,
+.db-swatch.hold {
+  background-image: repeating-linear-gradient(135deg, color-mix(in srgb, var(--ink) 14%, transparent) 0 1.5px, transparent 1.5px 6px);
+}
+.db-bar-line {
+  position: absolute;
+  top: -2px;
+  bottom: -2px;
+  width: 2px;
+  margin-left: -1px;
+  background: var(--ink);
+}
+.db-bar-note {
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+.db-bar-tick {
+  display: inline-block;
+  width: 2px;
+  height: 14px;
+  background: var(--ink);
+}
+.db-legend {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 13.5px;
+}
+.db-legend li {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 32px;
+}
+.db-swatch {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  box-shadow: inset 0 0 0 1px var(--border);
+  flex: none;
+}
+.db-swatch.hatch,
+.db-pick-swatch.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--db-hatch) 0 2px, transparent 2px 5px) !important;
+}
+.db-odds {
+  margin: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 8px 16px;
+}
+.db-odds div {
+  display: grid;
+  gap: 2px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  background: var(--surface-2);
+}
+.db-odds dt {
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.db-odds dd {
+  margin: 0;
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+.db-odds dd.D a {
+  color: var(--D-text);
+}
+.db-odds dd.R a {
+  color: var(--R-text);
+}
+
+/* Controls */
+.db-slider {
+  display: grid;
+  gap: 4px;
+  max-width: 560px;
+}
+.db-slider-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 8px;
+}
+.db-label {
+  font-weight: 600;
+  color: var(--ink);
+}
+.db-swing {
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  color: var(--ink-2);
+}
+.db-swing.D {
+  color: var(--D-text);
+}
+.db-swing.R {
+  color: var(--R-text);
+}
+.db-slider input[type="range"] {
+  width: 100%;
+  min-height: 32px;
+  accent-color: var(--ink-2);
+}
+.db-slider input[type="range"]:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+@media (pointer: coarse) {
+  .db-slider input[type="range"] {
+    min-height: 44px;
+  }
+}
+.db-slider-scale {
+  display: flex;
+  justify-content: space-between;
+  color: var(--ink-2);
+}
+.db-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.db-btn {
+  font: inherit;
+  font-weight: 600;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 8px 14px;
+  min-height: 40px;
+  cursor: pointer;
+}
+.db-btn:hover:not(:disabled) {
+  background: var(--surface-2);
+}
+.db-btn:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+.db-btn.primary {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+  min-width: 104px;
+}
+.db-btn:focus-visible,
+.db-linkbtn:focus-visible,
+.db-skip:focus-visible,
+.db-tap:focus-visible,
+.db-pick-select:focus-visible,
+.db-field select:focus-visible,
+.db-table-scroll:focus-visible,
+.db-pick-close:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Maps */
+.db-map-wrap {
+  position: relative;
+  display: grid;
+  gap: 10px;
+}
+.db-skip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 5;
+  transform: translateY(-120%);
+  opacity: 0;
+  pointer-events: none;
+  font: inherit;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--ink);
+}
+.db-skip:focus,
+.db-skip:focus-visible {
+  transform: none;
+  opacity: 1;
+  pointer-events: auto;
+}
+.db-map {
+  width: 100%;
+  height: auto;
+  display: block;
+}
+.db-map path {
+  stroke: var(--surface);
+  stroke-width: 0.8;
+  stroke-linejoin: round;
+}
+.db-map path.db-none {
+  fill: var(--db-none);
+  stroke: var(--axis);
+  stroke-width: 0.6;
+}
+.db-map path.db-up,
+.db-map .db-tile {
+  cursor: pointer;
+}
+.db-map .db-hatch {
+  pointer-events: none;
+}
+.db-map path.db-up.hot,
+.db-map path.db-up:focus-visible {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+  outline: none;
+}
+.db-map .db-tile:focus-visible {
+  outline: none;
+}
+.db-map .db-tile rect:first-child {
+  stroke: var(--surface);
+  stroke-width: 1;
+}
+.db-map .db-tile.hot rect:first-child,
+.db-map .db-tile:focus-visible rect:first-child {
+  stroke: var(--ink);
+  stroke-width: 2.5;
+}
+.db-map text {
+  font-size: 12px;
+  font-weight: 650;
+  text-anchor: middle;
+  pointer-events: none;
+}
+.db-map text.picked {
+  paint-order: stroke;
+  stroke: var(--db-fill, transparent);
+  stroke-width: 3px;
+  stroke-linejoin: round;
+}
+@media (max-width: 600px) {
+  /* Labels inside a 960-wide viewBox are unreadable on phones; the table and tap buttons name every state. */
+  .db-map text {
+    display: none;
+  }
+}
+.db-tapgroup {
+  display: grid;
+  gap: 6px;
+}
+.db-tapgroup-title {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.db-tapgroup-grid {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.db-tap {
+  font: inherit;
+  font-weight: 700;
+  min-width: 56px;
+  min-height: 44px;
+  padding: 6px 10px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.db-tap.hatch,
+.db-htile.hatch,
+.db-chip.hatch {
+  background-image: repeating-linear-gradient(45deg, var(--db-hatch) 0 2px, transparent 2px 5px) !important;
+  text-shadow:
+    0 0 2px var(--db-fill),
+    0 0 2px var(--db-fill),
+    0 0 3px var(--db-fill);
+}
+
+/* House tile grid */
+.db-house {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 14px;
+  align-items: flex-start;
+}
+.db-hgroup {
+  display: grid;
+  gap: 3px;
+  /* Never wider than the card: on a 320 px phone a big state's 8 touch-size columns would not fit (WCAG 1.4.10). */
+  min-width: 0;
+  max-width: 100%;
+}
+.db-hgroup-name {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+  letter-spacing: 0.02em;
+}
+.db-hgroup-tiles {
+  display: grid;
+  gap: 2px;
+  max-width: 100%;
+}
+/* Tiles shrink (down to 24 px, the WCAG 2.5.8 minimum) when the columns would overflow; they stay square. */
+.db-htile {
+  width: 100%;
+  min-width: 24px;
+  max-width: var(--db-tile);
+  aspect-ratio: 1;
+  padding: 0;
+  border: 0;
+  border-radius: 4px;
+  font: inherit;
+  font-size: 11px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+@media (pointer: coarse) {
+  .db-htile {
+    font-size: 13px;
+  }
+}
+.db-htile.hot,
+.db-htile:focus-visible {
+  outline: 2.5px solid var(--ink);
+  outline-offset: 1px;
+  position: relative;
+  z-index: 1;
+}
+
+/* Map legend */
+.db-maplegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+}
+.db-maplegend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
+/* Rating picker (adapted from the presidential map's .fc-picker) */
+.db-picker {
+  position: fixed;
+  z-index: 60;
+  width: 280px;
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow:
+    0 2px 6px rgba(11, 11, 11, 0.12),
+    0 16px 40px rgba(11, 11, 11, 0.18);
+  padding: 6px;
+}
+.db-pick-head {
+  padding: 4px 4px 8px 8px;
+  margin-bottom: 4px;
+  border-bottom: 1px solid var(--border);
+  display: grid;
+  gap: 1px;
+}
+.db-pick-headrow {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.db-pick-title {
+  font-weight: 650;
+  font-size: 14px;
+  padding-top: 4px;
+}
+.db-pick-close {
+  flex: none;
+  width: 40px;
+  height: 40px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 22px;
+  line-height: 1;
+  cursor: pointer;
+}
+.db-pick-close:hover {
+  background: var(--surface-2);
+}
+.db-pick-sub {
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-variant-numeric: tabular-nums;
+}
+.db-pick-opts {
+  display: grid;
+  gap: 2px;
+}
+.db-pick-opt {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) 16px;
+  align-items: center;
+  gap: 10px;
+  min-height: 40px;
+  padding: 6px 8px;
+  border: 0;
+  border-radius: 8px;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14px;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.db-pick-opt:hover {
+  background: var(--surface-2);
+}
+.db-pick-opt:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: -2px;
+}
+.db-pick-opt[aria-pressed="true"] {
+  background: var(--surface-2);
+  font-weight: 650;
+}
+.db-pick-opt:last-child {
+  margin-top: 4px;
+  box-shadow: inset 0 1px 0 var(--border);
+}
+.db-pick-swatch {
+  width: 24px;
+  height: 16px;
+  border-radius: 4px;
+  box-shadow: inset 0 0 0 1px var(--border);
+}
+.db-pick-note {
+  font-size: 12.5px;
+  font-weight: 400;
+  color: var(--ink-2);
+}
+.db-pick-check {
+  font-weight: 700;
+  text-align: center;
+}
+.db-pick-links {
+  display: grid;
+  gap: 0;
+  margin-top: 4px;
+  padding: 4px 8px 2px;
+  border-top: 1px solid var(--border);
+  font-size: 13.5px;
+}
+.db-pick-links a {
+  display: flex;
+  align-items: center;
+  min-height: 36px;
+}
+.db-pick-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 59;
+  background: rgba(11, 11, 11, 0.4);
+}
+.db-picker.sheet {
+  left: 0;
+  right: 0;
+  bottom: 0;
+  width: auto;
+  max-height: 85vh;
+  border-radius: 16px 16px 0 0;
+  padding: 10px 12px calc(12px + env(safe-area-inset-bottom));
+}
+.db-picker.sheet .db-pick-opt {
+  min-height: 44px;
+  font-size: 15px;
+}
+.db-picker.sheet .db-pick-links a {
+  min-height: 44px;
+}
+
+/* Seat table */
+.db-table-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.db-table-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+}
+.db-field {
+  display: grid;
+  gap: 2px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.db-field select,
+.db-pick-select {
+  font: inherit;
+  font-size: 14px;
+  font-weight: 400;
+  color: var(--ink);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 6px 8px;
+  min-height: 40px;
+}
+.db-pick-select {
+  min-height: 34px;
+  padding: 4px 6px;
+  font-size: 13px;
+}
+@media (pointer: coarse) {
+  .db-pick-select {
+    min-height: 40px;
+  }
+}
+.db-table-count {
+  margin-top: -4px;
+}
+.db-scroll-hint {
+  display: none;
+}
+@media (max-width: 1100px) {
+  .db-scroll-hint {
+    display: inline;
+  }
+}
+/* Horizontal scroll with edge shadows that show there is more to either side. */
+.db-table-scroll {
+  overflow-x: auto;
+  border-radius: 8px;
+  background:
+    linear-gradient(to right, var(--surface) 30%, transparent) left center / 40px 100% no-repeat local,
+    linear-gradient(to left, var(--surface) 30%, transparent) right center / 40px 100% no-repeat local,
+    radial-gradient(farthest-side at 0 50%, color-mix(in srgb, var(--ink) 18%, transparent), transparent) left center / 14px 100% no-repeat scroll,
+    radial-gradient(farthest-side at 100% 50%, color-mix(in srgb, var(--ink) 18%, transparent), transparent) right center / 14px 100% no-repeat scroll;
+}
+.db-table {
+  min-width: 860px;
+}
+.db-table td.wrap {
+  white-space: normal;
+  min-width: 120px;
+  max-width: 190px;
+}
+.db-table th,
+.db-table td {
+  background: transparent;
+}
+.db-table thead th {
+  background: var(--surface);
+  font-size: 12.5px;
+}
+.db-table th.left,
+.db-table td.left {
+  text-align: left;
+}
+.db-table tbody th {
+  font-weight: 600;
+  color: var(--ink);
+}
+.db-table td {
+  vertical-align: middle;
+}
+.db-table tr.db-picked th,
+.db-table tr.db-picked td {
+  background: color-mix(in srgb, var(--surface-2) 70%, transparent);
+}
+.db-page a.db-chip {
+  display: inline-block;
+  min-width: 72px;
+  text-align: center;
+  border-radius: 999px;
+  padding: 2px 9px;
+  font-size: 12px;
+  font-weight: 650;
+  text-decoration: none;
+}
+.db-page a.db-chip.db-on-strong {
+  color: var(--db-on-strong);
+}
+.db-page a.db-chip.db-on-soft {
+  color: var(--db-on-soft);
+}
+.db-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 0 6px;
+  border-radius: 4px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+}
+.db-note-mark {
+  margin-left: 3px;
+  color: var(--ink-2);
+  cursor: help;
+}
+.db-page a.db-party {
+  color: var(--ink-2);
+}
+.db-linkbtn {
+  font: inherit;
+  color: var(--accent);
+  background: none;
+  border: 0;
+  padding: 0;
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+/* Method, notes, source */
+.db-method ol {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 8px;
+  max-width: 85ch;
+}
+.db-example {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--surface-2);
+  max-width: 85ch;
+}
+.db-notes ul {
+  margin: 0;
+  padding-left: 20px;
+  display: grid;
+  gap: 4px;
+}
+.db-notes p {
+  max-width: 85ch;
+}
+.db-source-facts {
+  display: grid;
+  grid-template-columns: minmax(120px, max-content) minmax(0, 1fr);
+  gap: 4px 14px;
+  margin: 0;
+  padding-bottom: 10px;
+  border-bottom: 1px solid var(--grid);
+  font-size: 13.5px;
+}
+.db-source-facts dt {
+  color: var(--ink-2);
+}
+.db-source-facts dd {
+  margin: 0;
+  min-width: 0;
+}
+.db-break {
+  overflow-wrap: anywhere;
+}
+@media (max-width: 520px) {
+  .db-source-facts {
+    grid-template-columns: 1fr;
+    gap: 0 0;
+  }
+  .db-source-facts dd {
+    margin-bottom: 6px;
+  }
+  .db-page a.db-total-n {
+    font-size: 28px;
+  }
+  .db-card {
+    padding: 14px 12px;
+  }
+}
+
+/* Keep the seat name in view while the table scrolls sideways. */
+.db-table tbody th,
+.db-table thead th:first-child {
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+  box-shadow: inset -1px 0 0 var(--grid);
+}
+.db-table thead th:first-child {
+  z-index: 2;
+}
+.db-table tr.db-picked th {
+  background: var(--surface-2);
+}
+
+/* ---------- Seat table: labels, fit at desktop width, targets, phone layout ---------- */
+.db-th-sub {
+  display: block;
+  font-size: 11px;
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.db-cell-note {
+  font-size: 11.5px;
+  color: var(--ink-2);
+}
+.db-table-foot {
+  margin: 8px 0 0;
+}
+/* Long names and "won, no two-party race" wrap, so the ten Senate columns fit a 1280 px window. */
+.db-table tbody th {
+  white-space: normal;
+  min-width: 96px;
+  max-width: 170px;
+}
+.db-table td.db-last {
+  white-space: normal;
+  min-width: 84px;
+  max-width: 150px;
+}
+.db-table {
+  min-width: 820px;
+}
+/* The party link next to the incumbent's name: a 24 x 24 px target (WCAG 2.5.8). */
+.db-page a.db-party {
+  display: inline-block;
+  min-width: 24px;
+  min-height: 24px;
+  line-height: 24px;
+  text-align: center;
+  margin-left: 2px;
+}
+
+/* Phones: each seat is a card (name on top, then labeled values two per row, the pick control full width), so the
+   rating select and the chances are on screen instead of 75-80% of the table sitting off to the right. */
+@media (max-width: 600px) {
+  .db-table-scroll {
+    overflow-x: visible;
+    background: none;
+  }
+  .db-scroll-hint {
+    display: none !important;
+  }
+  .db-table.db-table-stack {
+    min-width: 0;
+    width: 100%;
+  }
+  .db-table-stack thead {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip: rect(0 0 0 0);
+    white-space: nowrap;
+  }
+  .db-table-stack tbody tr {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 6px 12px;
+    padding: 12px 0;
+    border-bottom: 1px solid var(--grid);
+  }
+  .db-table-stack tbody tr:last-child {
+    border-bottom: 0;
+  }
+  .db-table-stack tbody th,
+  .db-table-stack tbody td {
+    display: block;
+    position: static;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+    text-align: left;
+    white-space: normal;
+    min-width: 0;
+    max-width: none;
+    background: transparent;
+  }
+  .db-table-stack tbody th {
+    grid-column: 1 / -1;
+    font-size: 15px;
+  }
+  .db-table-stack tbody td[data-label]::before {
+    content: attr(data-label);
+    display: block;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink-2);
+  }
+  .db-table-stack td.db-td-pick,
+  .db-table-stack td.db-td-empty {
+    grid-column: 1 / -1;
+  }
+  .db-table-stack td.db-td-pick select {
+    width: 100%;
+    min-height: 44px;
+  }
+}
+.db-example.is-chosen {
+  border-left: 3px solid var(--accent);
+  padding-left: 10px;
+  scroll-margin-top: 80px;
+}
+.db-example:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 4px;
+}

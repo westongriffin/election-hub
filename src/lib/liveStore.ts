@@ -44,3 +44,11 @@ export function startLive() {
     }
   })();
 }
+
+/** Try the file again after a failed load (the banner's "Try again" button). */
+export function retryLive() {
+  if (status.loading) return;
+  started = false;
+  emit({ loading: true, error: null });
+  startLive();
+}

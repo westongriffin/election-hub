@@ -1,7 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { candidatesByParty, pairingKey, resolveMatchup } from "../../lib/forecast/model";
 import type { Matchup, MatchupCandidate, PollsFile, Region, Scenario } from "../../lib/forecast/types";
 import { REGIONS, UNITS } from "../../lib/forecast/units";
+import { DrillLink } from "../DrillLink";
+import { TERMS } from "../../lib/format";
 import { marginText, shiftText, type Sides } from "./shared";
 
 type Props = {
@@ -18,7 +20,7 @@ type Props = {
 };
 
 const BASES: { id: Scenario["base"]; label: string }[] = [
-  { id: "polls", label: "Poll projection" },
+  { id: "polls", label: TERMS.projection },
   { id: "2024", label: "2024 result" },
   { id: "2020", label: "2020 result" },
 ];
@@ -38,6 +40,9 @@ export function ScenarioPanel({ file, asOf, matchup, scenario, sides, slow, onCh
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
   const overrideCount = Object.keys(scenario.overrides).length;
+  const regionCount = REGIONS.filter((r) => scenario.regionShift[r] !== 0).length;
+  // Regional sliders start folded (the panel is long); a link with regional swings opens them.
+  const [regionsOpen, setRegionsOpen] = useState(regionCount > 0);
 
   const copy = async () => {
     try {
@@ -85,18 +90,26 @@ export function ScenarioPanel({ file, asOf, matchup, scenario, sides, slow, onCh
           slow={slow}
           onCommit={(v) => onChange({ ...scenario, nationalShift: v })}
         />
-        {REGIONS.map((r) => (
-          <Slider
-            key={r}
-            label={r}
-            hint={REGION_STATES[r]}
-            value={scenario.regionShift[r]}
-            sides={sides}
-            slow={slow}
-            onCommit={(v) => onChange({ ...scenario, regionShift: { ...scenario.regionShift, [r]: v } })}
-          />
-        ))}
       </div>
+      <details className="fcm-regions" open={regionsOpen} onToggle={(e) => setRegionsOpen((e.currentTarget as HTMLDetailsElement).open)}>
+        <summary>
+          Regional swings
+          {regionCount ? <span className="muted"> · {regionCount} set</span> : <span className="muted"> · Northeast, Midwest, South, West</span>}
+        </summary>
+        <div className="fc-sliders">
+          {REGIONS.map((r) => (
+            <Slider
+              key={r}
+              label={r}
+              hint={REGION_STATES[r]}
+              value={scenario.regionShift[r]}
+              sides={sides}
+              slow={slow}
+              onCommit={(v) => onChange({ ...scenario, regionShift: { ...scenario.regionShift, [r]: v } })}
+            />
+          ))}
+        </div>
+      </details>
 
       <div className="fc-actions">
         <button type="button" className="fc-btn" onClick={blank}>
@@ -128,7 +141,7 @@ type PickerProps = {
   asOf: Date;
   matchup: Matchup;
   sides: Sides;
-  /** The starting map: an estimated pairing's margin and extra error apply only under the poll projection. */
+  /** The starting map: an estimated pairing's margin and extra error apply only under the model projection. */
   scenarioBase: Scenario["base"];
   onPick: (key: string) => void;
 };
@@ -233,8 +246,16 @@ function MatchupPicker({ file, asOf, matchup, sides, scenarioBase, onPick }: Pic
       <p className={`fc-match-note${est ? " est" : ""}`} aria-live="polite">
         {est && scenarioBase === "polls" ? (
           <>
-            <strong>No polls of this pairing yet.</strong> Estimated at {marginText(est.margin, sides)} from {est.polls} poll{est.polls === 1 ? "" : "s"} of
-            their other matchups, so its uncertainty is wider than a polled matchup&apos;s.
+            <strong>No polls of this pairing yet.</strong> Estimated at{" "}
+            <DrillLink to={{ kind: "f2028", sub: "national" }}>{marginText(est.margin, sides)}</DrillLink> from {est.polls} poll{est.polls === 1 ? "" : "s"} of
+            their other matchups (
+            {est.basis.map((k, j) => (
+              <span key={k}>
+                {j > 0 ? ", " : ""}
+                <DrillLink to={{ kind: "f2028", q: `m=${encodeURIComponent(k)}` }}>{k.split("|").join(" vs. ")}</DrillLink>
+              </span>
+            ))}
+            ), so its uncertainty is wider than a polled matchup&apos;s.
           </>
         ) : est ? (
           <>
@@ -243,7 +264,9 @@ function MatchupPicker({ file, asOf, matchup, sides, scenarioBase, onPick }: Pic
           </>
         ) : (
           <>
-            {n} national poll{n === 1 ? "" : "s"}
+            <DrillLink to={{ kind: "f2028", sub: "national" }}>
+              {n} national poll{n === 1 ? "" : "s"}
+            </DrillLink>
             {statePolls ? `, ${statePolls} state poll${statePolls === 1 ? "" : "s"}` : ""}
           </>
         )}
@@ -291,6 +314,8 @@ type SliderProps = {
 };
 
 function Slider({ label, hint, value, sides, slow, onCommit }: SliderProps) {
+  const id = useId();
+  const hintId = `${id}-hint`;
   const [draft, setDraft] = useState(value);
   const [seen, setSeen] = useState(value);
   const timer = useRef<number | undefined>(undefined);
@@ -316,18 +341,24 @@ function Slider({ label, hint, value, sides, slow, onCommit }: SliderProps) {
 
   const side = draft > 0 ? "D" : draft < 0 ? "R" : "";
   return (
-    <label className="fc-slider">
+    <div className="fc-slider">
       <span className="fc-slider-head">
-        <span className="fc-label">{label}</span>
-        <strong className={`tabular fc-shift ${side}`}>{shiftText(draft, sides)}</strong>
+        <label className="fc-label" htmlFor={id}>
+          {label}
+        </label>
+        <strong className={`tabular fc-shift ${side}`} aria-hidden="true">
+          {shiftText(draft, sides)}
+        </strong>
       </span>
       <input
+        id={id}
         type="range"
         min={-15}
         max={15}
         step={0.5}
         value={draft}
         aria-valuetext={shiftText(draft, sides)}
+        aria-describedby={hintId}
         onChange={(e) => set(Number(e.target.value))}
         onPointerUp={flush}
         onKeyUp={flush}
@@ -338,7 +369,9 @@ function Slider({ label, hint, value, sides, slow, onCommit }: SliderProps) {
         <span>0</span>
         <span>{sides.D.short} +15</span>
       </span>
-      <span className="fc-slider-hint muted">{hint}</span>
-    </label>
+      <span className="fc-slider-hint muted" id={hintId}>
+        {hint}
+      </span>
+    </div>
   );
 }

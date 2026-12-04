@@ -1,0 +1,849 @@
+/* Series pages (#/state/XX/registration|turnout, #/us/...), local races (#/local/XX/YYYY) and sources (#/source).
+   Owned by the series-local work; uses only the shared colour variables from src/styles.css. Prefixes: sl- (shared
+   bits), lc- (local page), lr- (local race list), sp- (source page). */
+
+/* ---------- Shared ---------- */
+.sl-page h1 {
+  overflow-wrap: anywhere;
+}
+.sl-h1-sub {
+  font-weight: 500;
+  color: var(--ink-2);
+}
+.sl-muted {
+  color: var(--ink-2);
+}
+.sl-h3 {
+  font-size: 15px;
+  margin: 14px 0 6px;
+}
+.sl-card {
+  margin: 0 0 16px;
+}
+.sl-card > h2:first-child,
+.sl-card > .sl-h3:first-child {
+  margin-top: 0;
+}
+.sl-note {
+  color: var(--ink-2);
+  max-width: 75ch;
+  margin: 4px 0 12px;
+  font-size: 14px;
+}
+.sl-tag {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 7px;
+  border-radius: 999px;
+  border: 1px solid var(--border);
+  background: var(--surface-2);
+  color: var(--ink-2);
+  font-size: 11.5px;
+  font-weight: 600;
+  vertical-align: 1px;
+  white-space: nowrap;
+}
+.sl-flag {
+  color: var(--ink-2);
+  font-size: 12px;
+  font-style: italic;
+}
+.sl-field {
+  display: inline-flex;
+  flex-direction: column;
+  gap: 3px;
+  font-size: 13px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.sl-field .select,
+.sl-field input {
+  font: inherit;
+  font-weight: 400;
+  font-size: 14.5px;
+  color: var(--ink);
+  min-height: 38px;
+  max-width: 100%;
+}
+.sl-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 8px 0 0;
+}
+.sl-linkbtn {
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  text-decoration: underline dotted color-mix(in srgb, var(--accent) 55%, transparent);
+  text-underline-offset: 3px;
+  border-radius: 2px;
+  /* A wrapped label lines up with the links beside it, not centred like a button. */
+  text-align: left;
+}
+.sl-linkbtn:hover {
+  text-decoration-style: solid;
+  text-decoration-color: var(--accent);
+}
+.sl-linkbtn:focus-visible,
+.sl-sort:focus-visible,
+.sl-tab:focus-visible,
+.lc-tile:focus-visible,
+.sl-scroll:focus-visible,
+.lc-input:focus-visible,
+.sl-field .select:focus-visible,
+.lr-showall:focus-visible,
+.lc-details > summary:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---------- Series nav ---------- */
+.sl-nav {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin: 0 0 16px;
+}
+.sl-tabs {
+  display: inline-flex;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 9px;
+  padding: 3px;
+  box-shadow: var(--shadow);
+}
+.sl-tab {
+  display: inline-flex;
+  align-items: center;
+  min-height: 34px;
+  padding: 4px 14px;
+  border-radius: 6px;
+  color: var(--ink-2);
+  font-weight: 500;
+  text-decoration: none;
+}
+.sl-tab:hover {
+  color: var(--ink);
+  background: var(--surface-2);
+}
+.sl-tab[aria-current="page"] {
+  background: var(--ink);
+  color: var(--surface);
+  font-weight: 650;
+}
+.sl-nav-note {
+  font-size: 14px;
+  padding-bottom: 8px;
+}
+
+/* ---------- Headline stats ---------- */
+.sl-stats {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 9.5rem), 1fr));
+  gap: 10px;
+  margin: 0 0 16px;
+}
+.sl-stat {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  padding: 12px 14px;
+  min-width: 0;
+}
+.sl-stat-label {
+  font-size: 13px;
+  color: var(--ink-2);
+  font-weight: 600;
+}
+.sl-stat-value {
+  font-size: 24px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+  align-self: flex-start;
+}
+.sl-stat-sub {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+
+/* ---------- Chart ---------- */
+.sl-chart {
+  position: relative;
+  margin: 4px 0 14px;
+  min-width: 0;
+}
+.sl-chart svg {
+  display: block;
+  max-width: 100%;
+  overflow: visible;
+}
+.sl-chart-grid {
+  stroke: var(--grid);
+  stroke-width: 1;
+}
+.sl-chart-tick {
+  fill: var(--ink-2);
+  font-size: 11.5px;
+  font-variant-numeric: tabular-nums;
+}
+.sl-chart-tick-sel {
+  fill: var(--ink);
+  font-weight: 700;
+}
+.sl-chart-sel {
+  stroke: var(--ink-2);
+  stroke-width: 1;
+  stroke-dasharray: 2 3;
+}
+.sl-chart-hover {
+  stroke: var(--axis);
+  stroke-width: 1;
+}
+.sl-chart-pt {
+  outline: none;
+  cursor: pointer;
+}
+.sl-chart-hit {
+  fill: transparent;
+}
+.sl-chart-focus {
+  fill: none;
+  stroke: transparent;
+  stroke-width: 2;
+}
+.sl-chart-pt:focus-visible .sl-chart-focus {
+  stroke: var(--accent);
+}
+.sl-chart-tip {
+  position: absolute;
+  top: 0;
+  transform: translateX(-50%);
+  display: grid;
+  gap: 2px;
+  padding: 6px 9px;
+  background: var(--surface);
+  color: var(--ink);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  box-shadow: var(--shadow);
+  font-size: 12.5px;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+  white-space: nowrap;
+  z-index: 2;
+}
+.sl-chart-tip i,
+.sl-chart-legend i {
+  display: inline-block;
+  width: 14px;
+  height: 3px;
+  border-radius: 2px;
+  vertical-align: middle;
+  margin-right: 4px;
+}
+.sl-chart-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 4px;
+}
+.sl-chart-legend i.sl-dash {
+  background: none;
+  height: 0;
+  border-top: 2.5px dashed;
+}
+
+/* ---------- Tables ---------- */
+.sl-scroll-outer {
+  position: relative;
+  min-width: 0;
+}
+.sl-scroll {
+  position: relative; /* contains absolutely positioned bits (sr-only labels) so they never widen the page */
+  overflow-x: auto;
+  border-radius: 6px;
+}
+.sl-scroll-outer.sl-more-right::after,
+.sl-scroll-outer.sl-more-left::before {
+  content: "";
+  position: absolute;
+  top: 26px;
+  bottom: 0;
+  width: 22px;
+  pointer-events: none;
+  z-index: 3;
+}
+.sl-scroll-outer.sl-more-right::after {
+  right: 0;
+  background: linear-gradient(to left, color-mix(in srgb, var(--ink) 14%, transparent), transparent);
+}
+.sl-scroll-outer.sl-more-left::before {
+  left: 0;
+  background: linear-gradient(to right, color-mix(in srgb, var(--ink) 14%, transparent), transparent);
+}
+.sl-scroll-hint {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  text-align: right;
+}
+.sl-table th,
+.sl-table td {
+  vertical-align: top;
+}
+.sl-table thead th {
+  vertical-align: bottom;
+  position: static;
+  line-height: 1.25;
+}
+.sl-th-sub {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.sl-table tbody th[scope="row"],
+.sl-table tfoot th[scope="row"] {
+  text-align: left;
+  font-weight: 600;
+  position: sticky;
+  left: 0;
+  z-index: 1;
+  background: var(--surface);
+}
+.sl-table tbody tr.sl-sel > * {
+  background: var(--surface-2);
+}
+.sl-table td.sl-left {
+  text-align: left;
+}
+.sl-table td.sl-strong {
+  font-weight: 650;
+}
+.sl-cell-sub {
+  display: block;
+  font-size: 12px;
+  color: var(--ink-2);
+}
+.sl-table tr.sl-detail > td {
+  white-space: normal;
+  text-align: left;
+  background: var(--surface-2);
+  padding: 0;
+}
+.sl-working {
+  position: sticky;
+  left: 0;
+  max-width: min(78ch, calc(100vw - 72px));
+  padding: 10px 14px 12px;
+  font-size: 14px;
+  color: var(--ink);
+}
+.sl-working .sl-h3 {
+  margin-top: 0;
+}
+.sl-working ul {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 5px;
+}
+.sl-working-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+  margin: 10px 0 0;
+}
+.sl-mix {
+  display: inline-flex;
+  width: 120px;
+  height: 10px;
+  border-radius: 3px;
+  overflow: hidden;
+  background: var(--surface-2);
+  vertical-align: middle;
+}
+.sl-mix i {
+  display: block;
+  height: 100%;
+}
+.sl-mix-cell {
+  min-width: 132px;
+}
+.sl-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px 16px;
+  margin: 0 0 10px;
+}
+.sl-sort {
+  font: inherit;
+  font-weight: 600;
+  color: inherit;
+  background: none;
+  border: 0;
+  padding: 4px 2px;
+  min-height: 32px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 4px;
+}
+.sl-sort-mark {
+  font-size: 10px;
+  color: var(--ink-2);
+}
+
+/* ---------- Source block ---------- */
+.sl-source h2 {
+  font-size: 17px;
+  margin: 0 0 8px;
+}
+.sl-source-list,
+.sl-working-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 10px;
+  font-size: 14px;
+}
+.sl-working-list {
+  gap: 4px;
+  color: var(--ink-2);
+}
+.sl-source-name {
+  font-weight: 650;
+}
+.sl-source-meta {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 2px;
+  overflow-wrap: anywhere;
+}
+
+/* ---------- Local page ---------- */
+.lc-top {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 12px 20px;
+  margin: 0 0 16px;
+}
+.lc-years ul {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+a.lc-year {
+  display: inline-flex;
+  flex-direction: column;
+  /* Wide enough for "not published" and "1,074 races", so the buttons keep their width when the counts arrive. */
+  min-width: 104px;
+  min-height: 44px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: var(--surface);
+  text-decoration: none;
+  line-height: 1.2;
+}
+a.lc-year:hover {
+  background: var(--surface-2);
+}
+.lc-year-y {
+  font-weight: 700;
+}
+.lc-year-n {
+  font-size: 12px;
+  color: var(--ink-2);
+}
+a.lc-year-none .lc-year-y {
+  color: var(--ink-2);
+  font-weight: 500;
+}
+a.lc-year[aria-current="page"] {
+  background: var(--ink);
+  border-color: var(--ink);
+}
+a.lc-year[aria-current="page"] .lc-year-y,
+a.lc-year[aria-current="page"] .lc-year-n {
+  color: var(--surface);
+}
+.lc-coverage p {
+  margin: 4px 0;
+  max-width: 80ch;
+}
+.lc-empty {
+  margin-bottom: 16px;
+}
+.lc-filters {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  gap: 10px 16px;
+  margin: 0 0 8px;
+}
+.lc-filters .select {
+  max-width: min(22rem, 100%);
+}
+.lc-search {
+  flex: 1 1 16rem;
+}
+.lc-input {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  padding: 7px 10px;
+  box-shadow: var(--shadow);
+  width: 100%;
+}
+.lc-count {
+  color: var(--ink-2);
+  font-size: 14px;
+  margin: 4px 0 12px;
+}
+
+/* Race list */
+.lr-group {
+  margin: 0 0 18px;
+}
+.lr-group-h {
+  font-size: 16px;
+  margin: 18px 0 8px;
+  padding-bottom: 4px;
+  border-bottom: 1px solid var(--grid);
+}
+.lr-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 24rem), 1fr));
+  gap: 8px;
+}
+.lr-race {
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 10px 12px;
+  min-width: 0;
+}
+.lr-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 8px;
+}
+.lr-office {
+  font-weight: 650;
+  overflow-wrap: anywhere;
+}
+.lr-place {
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.lr-result {
+  margin: 6px 0 0;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+.lr-what {
+  display: block;
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-2);
+}
+.lr-cands {
+  list-style: none;
+  margin: 2px 0 0;
+  padding: 0;
+  display: grid;
+  gap: 2px;
+}
+.lr-num {
+  color: var(--ink-2);
+}
+.lr-more {
+  display: inline-block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: var(--ink-2);
+}
+.lr-party {
+  font-size: 12px;
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.lr-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--pc, var(--O));
+  margin-right: 3px;
+  vertical-align: 0;
+}
+.lr-verdict {
+  font-weight: 700;
+}
+.lr-pass::before,
+.lr-fail::before {
+  display: inline-block;
+  margin-right: 4px;
+}
+.lr-pass::before {
+  content: "✓";
+}
+.lr-fail::before {
+  content: "✗";
+}
+.lr-showall {
+  margin-top: 10px;
+  min-height: 40px;
+  /* .eh-btn is nowrap: a long label ("Show all 212 school boards and colleges") must wrap inside the column on phones. */
+  white-space: normal;
+  max-width: 100%;
+  text-align: left;
+}
+.lr-matched .lr-what {
+  display: inline;
+  margin-right: 6px;
+}
+
+/* Coverage tile map */
+.lc-map-fig {
+  margin: 8px 0 12px;
+}
+.lc-map {
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 1fr));
+  gap: 4px;
+  max-width: 760px;
+}
+.lc-tile-wrap {
+  min-width: 0;
+}
+a.lc-tile {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  aspect-ratio: 1;
+  min-height: 40px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  text-decoration: none;
+  color: var(--ink);
+  line-height: 1.1;
+  font-variant-numeric: tabular-nums;
+}
+a.lc-tile:hover {
+  border-color: var(--ink);
+}
+.lc-tile-code {
+  font-weight: 700;
+  font-size: 13px;
+}
+.lc-tile-n {
+  font-size: 11px;
+}
+.lc-s0 {
+  background: var(--surface-2);
+}
+.lc-s1 {
+  background: color-mix(in srgb, var(--accent) 14%, var(--surface));
+}
+.lc-s2 {
+  background: color-mix(in srgb, var(--accent) 28%, var(--surface));
+}
+.lc-s3 {
+  background: color-mix(in srgb, var(--accent) 42%, var(--surface));
+}
+.lc-s4 {
+  background: color-mix(in srgb, var(--accent) 56%, var(--surface));
+}
+a.lc-tile.lc-np,
+.lc-sw.lc-np {
+  background: transparent;
+  border-style: dashed;
+  border-color: var(--ink-2);
+}
+a.lc-tile.lc-np .lc-tile-n {
+  color: var(--ink-2);
+}
+a.lc-tile.lc-cur {
+  box-shadow: inset 0 0 0 2px var(--ink);
+}
+.lc-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 16px;
+  font-size: 13px;
+  color: var(--ink-2);
+  margin-top: 8px;
+}
+.lc-sw {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  border-radius: 3px;
+  border: 1px solid var(--border);
+  vertical-align: -2px;
+}
+.lc-details {
+  margin-top: 8px;
+}
+.lc-details > summary {
+  cursor: pointer;
+  font-weight: 600;
+  min-height: 40px;
+  display: flex;
+  align-items: center;
+  border-radius: 4px;
+}
+.lc-cov td,
+.lc-cov th {
+  padding: 5px 10px;
+}
+.lc-cov .lc-col-cur {
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+.lc-cov a.lc-none {
+  color: var(--ink-2);
+}
+.lc-cov tfoot th,
+.lc-cov tfoot td {
+  font-weight: 700;
+  border-top: 2px solid var(--grid);
+}
+
+/* ---------- Source page ---------- */
+.sp-toc ul {
+  list-style: none;
+  margin: 0 0 8px;
+  padding: 0;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
+}
+.sp-card-h {
+  font-size: 15px;
+  margin: 0;
+  color: var(--ink);
+}
+.lc-nomatch {
+  margin: 0 0 16px;
+}
+.sp-used {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+.sp-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 20rem), 1fr));
+  gap: 0 16px;
+  align-items: start;
+}
+.sp-list {
+  margin: 0;
+  padding-left: 18px;
+  display: grid;
+  gap: 4px;
+  font-size: 14px;
+}
+.sp-files code {
+  font-size: 12.5px;
+  overflow-wrap: anywhere;
+}
+.sp-notes {
+  margin: 10px 0 0;
+  color: var(--ink-2);
+  font-size: 14px;
+  max-width: 80ch;
+}
+.sl-page .eh-source-facts dd {
+  overflow-wrap: anywhere;
+}
+.sl-page h2[tabindex="-1"]:focus {
+  outline: none;
+}
+
+/* ---------- Small screens and touch ---------- */
+@media (max-width: 560px) {
+  .sl-stat-value {
+    font-size: 20px;
+  }
+  .lc-map-fig {
+    display: none; /* the tiles get too small to read or tap; the table below has the same numbers */
+  }
+  .sl-nav .sl-field,
+  .lc-top .sl-field {
+    flex: 1 1 100%;
+  }
+  .sl-nav .sl-field .select,
+  .lc-top .sl-field .select {
+    width: 100%;
+  }
+}
+@media (pointer: coarse) {
+  .sl-table td,
+  .sl-table th {
+    padding-top: 11px;
+    padding-bottom: 11px;
+  }
+  .sl-tab {
+    min-height: 40px;
+  }
+  .sl-field .select,
+  .sl-field input {
+    min-height: 44px;
+  }
+  .sl-sort {
+    min-height: 40px;
+  }
+  .lr-cands li {
+    padding: 4px 0;
+  }
+  .sp-toc .sl-linkbtn,
+  .sp-card-h a,
+  .sl-nav-note a {
+    display: inline-block;
+    padding: 10px 0;
+  }
+  .sp-used,
+  .sp-list,
+  .sl-links,
+  .sl-working-links {
+    row-gap: 10px;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sl-page * {
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Local page: the slot that holds the place of the coverage card and race list while the state's file loads. */
+.lc-wait {
+  min-height: 110vh;
+}

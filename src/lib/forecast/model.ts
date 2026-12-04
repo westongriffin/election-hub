@@ -750,6 +750,112 @@ function normals(rand: () => number): () => number {
 // Forecast
 // ---------------------------------------------------------------------------
 
+// ---------------------------------------------------------------------------
+// Opt-in detail output (forecast(..., { detail: true })): per-simulation tallies and the working of each unit's mean.
+// None of it changes the plain Forecast: the same seed gives the same simulations with or without detail.
+// ---------------------------------------------------------------------------
+
+/** Democratic (or Republican) electoral votes at or above this count as a landslide in the detail summary. */
+export const LANDSLIDE_EV = 350;
+/** A tipping-point unit decided by less than this many points of two-party margin counts as recount range. */
+export const RECOUNT_MARGIN = 0.5;
+
+export type DetailOptions = {
+  /**
+   * Weight of each unit in the simulated national popular vote (e.g. its 2024 two-party votes). Units left out
+   * weigh 0; normalized to sum to 1. Default: electoral votes of the 51 statewide units (districts 0), a rough
+   * stand-in for turnout. Maine's and Nebraska's districts should weigh 0 when their statewide unit carries the
+   * whole state's votes.
+   */
+  voteWeights?: Record<UnitCode, number>;
+};
+
+/** How one unit's mean was formed (the steps forecast() takes; see its doc comment). Margins are D minus R. */
+export type UnitSteps = {
+  code: UnitCode;
+  base: Scenario["base"];
+  /** The past result the swing starts from: 2024 for base "polls" and "2024", 2020 for base "2020". */
+  baselineYear: 2020 | 2024;
+  baseline: number;
+  /** National margin of that year. */
+  baselineNational: number;
+  /** The scenario's national shift (already inside nationalSwing). */
+  nationalShift: number;
+  /** National mean (after the shift) minus baselineNational: the uniform swing applied to every unit. */
+  nationalSwing: number;
+  regionShift: number;
+  /** baseline + nationalSwing + regionShift. */
+  swingMean: number;
+  /**
+   * The unit's own state polls of the matchup (base "polls" only), null when it has none: their weighted
+   * average, summed weight W, count, blend weight w = W / (W + 1.5), the average with the scenario's national
+   * and region shifts added, and the blended mean w * shifted + (1 - w) * swingMean.
+   */
+  statePolls: { average: number; weightSum: number; polls: number; blend: number; shifted: number; blended: number } | null;
+  /** For a Maine or Nebraska district without its own polls: the statewide unit's state-poll adjustment it carries. */
+  stateAdjust: number | null;
+  /** The model's mean (UnitProjection.margin). */
+  mean: number;
+  sd: number;
+  /** The error components (one standard deviation each) combined in quadrature into sd. district is 0 for statewide units. */
+  sdParts: { national: number; region: number; state: number; district: number };
+  /** normalCdf(mean / sd): the model's chance before any pick. */
+  pModel: number;
+};
+
+export type DetailSummary = {
+  /** Share of simulations where the Democrat wins the national popular vote (two-party margin above 0). */
+  pPopularD: number;
+  popularMean: number;
+  popularP10: number;
+  popularP90: number;
+  /** Democrat reaches 270 but loses the popular vote. */
+  pSplitD: number;
+  /** Republican reaches 270 but loses the popular vote. */
+  pSplitR: number;
+  /** Democrat wins at least LANDSLIDE_EV electoral votes / the Republican does. */
+  pLandslideD: number;
+  pLandslideR: number;
+  /** The tipping-point unit is decided by less than RECOUNT_MARGIN points (its simulated margin). */
+  pRecount: number;
+  /** Share of simulations in which each unit is the tipping point (sums to 1 - pTie, less any locked tipping units). */
+  tipping: Record<UnitCode, number>;
+  /** Share of simulations in which the Democrat carries each unit. */
+  simChance: Record<UnitCode, number>;
+};
+
+export type ForecastDetail = {
+  /** Unit order of the per-simulation arrays (the order of Forecast.units). */
+  units: UnitCode[];
+  /** Number of simulations. */
+  n: number;
+  /** Democratic electoral votes in each simulation. */
+  ev: Int16Array;
+  /** Simulated national popular-vote margin (D minus R, points) in each simulation: the weighted mean of the unit margins. */
+  popular: Float32Array;
+  /** Index (into units) of the tipping-point unit in each simulation; -1 for a 269-269 tie. */
+  tipping: Int16Array;
+  /** Simulated margin in the tipping-point unit (NaN for a tie or when that unit is a Safe pick). */
+  tippingMargin: Float32Array;
+  /** carried[s * units.length + i] is 1 when the Democrat carries unit i in simulation s. */
+  carried: Uint8Array;
+  /** Normalized popular-vote weights actually used. */
+  popularWeights: Record<UnitCode, number>;
+  steps: Record<UnitCode, UnitSteps>;
+  summary: DetailSummary;
+};
+
+export type ForecastWithDetail = Forecast & { detail: ForecastDetail };
+
+type SimCollector = {
+  weights: Float64Array;
+  ev: Int16Array;
+  popular: Float32Array;
+  tipping: Int16Array;
+  tippingMargin: Float32Array;
+  carried: Uint8Array;
+};
+
 /** Placeholder matchup when the polls file has none, so the page can still show a swing map. */
 function genericMatchup(key: string): Matchup {
   return {
@@ -792,14 +898,39 @@ function genericMatchup(key: string): Matchup {
  * unit's own chance matches the pick while it keeps sharing the national, regional and state errors. Their
  * margin stays the model's; rating is the picked rating. In the EV tally Likely/Lean picks count for their
  * party and Tossup picks for neither.
+ *
+ * With opts.detail (true or DetailOptions) the result also carries `detail` (ForecastDetail): every simulation's
+ * Democratic electoral votes, popular-vote margin, tipping-point unit and its margin, and which units the Democrat
+ * carried, plus the steps behind each unit's mean and a summary (popular-vote and electoral-vote splits,
+ * landslides, recount-range tipping points, tipping-point frequency per unit). Everything else is unchanged:
+ * the random stream is the same, so the plain fields are identical with or without detail.
+ * Per simulation, the tipping point is found as in tippingPointOf, on the simulated margins of the winner
+ * (Safe picks for the winner first); a 269-269 tie has none.
  */
 export function forecast(
   file: PollsFile,
   baselines: Record<2020 | 2024, Baseline>,
   scenario: Scenario,
   asOf: Date,
-  opts?: { sims?: number; seed?: number },
-): Forecast {
+  opts: { sims?: number; seed?: number; detail: true | DetailOptions },
+): ForecastWithDetail;
+export function forecast(
+  file: PollsFile,
+  baselines: Record<2020 | 2024, Baseline>,
+  scenario: Scenario,
+  asOf: Date,
+  opts?: { sims?: number; seed?: number; detail?: false | true | DetailOptions },
+): Forecast;
+export function forecast(
+  file: PollsFile,
+  baselines: Record<2020 | 2024, Baseline>,
+  scenario: Scenario,
+  asOf: Date,
+  opts?: { sims?: number; seed?: number; detail?: boolean | DetailOptions },
+): Forecast | ForecastWithDetail {
+  const wantDetail = !!opts?.detail;
+  const detailOpts: DetailOptions = typeof opts?.detail === "object" && opts.detail ? opts.detail : {};
+  const steps: Record<UnitCode, UnitSteps> = {};
   const nSims = Math.max(1, Math.floor(opts?.sims ?? DEFAULT_SIMS));
   const seed = opts?.seed ?? DEFAULT_SEED;
   const days = daysUntil(asOf);
@@ -844,9 +975,9 @@ export function forecast(
     const avg = sp.length ? average(sp, matchup, asOf) : null;
     if (avg && avg.margin != null && avg.weightSum > 0) {
       const w = avg.weightSum / (avg.weightSum + STATE_BLEND_PRIOR);
-      return { mean: w * (avg.margin + nationalShift + reg) + (1 - w) * swingMean, swingMean, polls: avg.polls };
+      return { mean: w * (avg.margin + nationalShift + reg) + (1 - w) * swingMean, swingMean, polls: avg.polls, avg: avg.margin, W: avg.weightSum, w };
     }
-    return { mean: swingMean, swingMean, polls: 0 };
+    return { mean: swingMean, swingMean, polls: 0, avg: null, W: 0, w: 0 };
   };
   // Statewide state-poll adjustment (blended mean - swing mean) of states with districts, by state.
   const stateAdjust = new Map<string, number>();
@@ -894,6 +1025,34 @@ export function forecast(
       proj.override = pick;
       if (pick !== "D" && pick !== "R") proj.pickMargin = pick === "T" ? 0 : sd * normalInv(pD);
     }
+    if (wantDetail) {
+      const polls = scenario.base === "polls";
+      const year: 2020 | 2024 = scenario.base === "2020" ? 2020 : 2024;
+      const baseline = baselines[year].units[u.code];
+      const baselineNational = baselines[year].national;
+      const pm = polls ? pollMean(u) : null;
+      const adj = polls && u.district && pm && pm.polls === 0 ? stateAdjust.get(u.state) : undefined;
+      steps[u.code] = {
+        code: u.code,
+        base: scenario.base,
+        baselineYear: year,
+        baseline,
+        baselineNational,
+        nationalShift,
+        nationalSwing: nationalMargin - baselineNational,
+        regionShift: reg,
+        swingMean: pm ? pm.swingMean : mean,
+        statePolls:
+          pm && pm.polls > 0 && pm.avg != null
+            ? { average: pm.avg, weightSum: pm.W, polls: pm.polls, blend: pm.w, shifted: pm.avg + nationalShift + reg, blended: pm.mean }
+            : null,
+        stateAdjust: adj ?? null,
+        mean,
+        sd,
+        sdParts: { national: unc.national, region: unc.region, state: unc.state, district: u.district ? unc.district : 0 },
+        pModel: normalCdf(mean / sd),
+      };
+    }
     return proj;
   });
 
@@ -906,12 +1065,104 @@ export function forecast(
     evByRating[u.rating] += u.ev;
   }
 
-  const sims = simulate(units, unc, nSims, seed);
+  const collect = wantDetail ? newCollector(units, nSims, detailOpts) : undefined;
+  const sims = simulate(units, unc, nSims, seed, collect);
   const tippingPoint = ev.D === ev.R ? null : tippingPointOf(units, ev.D > ev.R ? "D" : "R", ev);
 
   const out: Forecast = { asOf: isoOf(asOf), daysToElection: days, matchup, national, nationalMargin, units, ev, evByRating, sims, tippingPoint };
   if (nationalBlend) out.nationalBlend = nationalBlend;
+  if (collect) return { ...out, detail: buildDetail(units, collect, steps, nSims) };
   return out;
+}
+
+/** Popular-vote weights (normalized) and empty per-simulation arrays for the detail output. */
+function newCollector(units: UnitProjection[], nSims: number, o: DetailOptions): SimCollector {
+  const n = units.length;
+  const weights = new Float64Array(n);
+  const given = o.voteWeights;
+  let sum = 0;
+  if (given) {
+    units.forEach((u, i) => {
+      const w = given[u.code];
+      weights[i] = typeof w === "number" && Number.isFinite(w) && w > 0 ? w : 0;
+      sum += weights[i];
+    });
+  }
+  if (!(sum > 0)) {
+    sum = 0;
+    units.forEach((u, i) => {
+      weights[i] = UNIT_BY_CODE[u.code]?.district ? 0 : u.ev;
+      sum += weights[i];
+    });
+  }
+  for (let i = 0; i < n; i++) weights[i] /= sum;
+  return {
+    weights,
+    ev: new Int16Array(nSims),
+    popular: new Float32Array(nSims),
+    tipping: new Int16Array(nSims),
+    tippingMargin: new Float32Array(nSims),
+    carried: new Uint8Array(nSims * n),
+  };
+}
+
+/** The detail output from the collected simulations. */
+function buildDetail(units: UnitProjection[], c: SimCollector, steps: Record<UnitCode, UnitSteps>, nSims: number): ForecastDetail {
+  const n = units.length;
+  let popD = 0, popSum = 0, splitD = 0, splitR = 0, landD = 0, landR = 0, recount = 0;
+  const tipCount = new Float64Array(n);
+  const carriedCount = new Float64Array(n);
+  for (let s = 0; s < nSims; s++) {
+    const d = c.ev[s];
+    const pv = c.popular[s];
+    popSum += pv;
+    if (pv > 0) popD++;
+    if (d >= EV_TO_WIN && pv < 0) splitD++;
+    if (d <= TOTAL_EV - EV_TO_WIN && pv > 0) splitR++;
+    if (d >= LANDSLIDE_EV) landD++;
+    if (TOTAL_EV - d >= LANDSLIDE_EV) landR++;
+    const t = c.tipping[s];
+    if (t >= 0) {
+      tipCount[t]++;
+      if (Math.abs(c.tippingMargin[s]) < RECOUNT_MARGIN) recount++;
+    }
+    const row = s * n;
+    for (let i = 0; i < n; i++) carriedCount[i] += c.carried[row + i];
+  }
+  const sorted = Float32Array.from(c.popular).sort();
+  const q = (p: number) => (nSims ? sorted[Math.min(nSims - 1, Math.max(0, Math.ceil(p * nSims) - 1))] : 0);
+  const tipping: Record<UnitCode, number> = {};
+  const simChance: Record<UnitCode, number> = {};
+  const popularWeights: Record<UnitCode, number> = {};
+  units.forEach((u, i) => {
+    tipping[u.code] = tipCount[i] / nSims;
+    simChance[u.code] = carriedCount[i] / nSims;
+    popularWeights[u.code] = c.weights[i];
+  });
+  return {
+    units: units.map((u) => u.code),
+    n: nSims,
+    ev: c.ev,
+    popular: c.popular,
+    tipping: c.tipping,
+    tippingMargin: c.tippingMargin,
+    carried: c.carried,
+    popularWeights,
+    steps,
+    summary: {
+      pPopularD: popD / nSims,
+      popularMean: popSum / nSims,
+      popularP10: q(0.1),
+      popularP90: q(0.9),
+      pSplitD: splitD / nSims,
+      pSplitR: splitR / nSims,
+      pLandslideD: landD / nSims,
+      pLandslideR: landR / nSims,
+      pRecount: recount / nSims,
+      tipping,
+      simChance,
+    },
+  };
 }
 
 /** Monte Carlo over the units; see forecast() for the error structure. */
@@ -920,6 +1171,7 @@ function simulate(
   unc: { national: number; region: number; state: number; district: number },
   nSims: number,
   seed: number,
+  collect?: SimCollector,
 ): Forecast["sims"] {
   const n = units.length;
   const mean = new Float64Array(n);
@@ -948,6 +1200,12 @@ function simulate(
   const counts = new Float64Array(TOTAL_EV + 1);
   const gauss = normals(mulberry32(seed));
   let dWin = 0, rWin = 0, tie = 0, evSum = 0;
+  // Detail only: every unit's simulated margin this run, and a reusable sort order for the tipping point.
+  const simM = collect ? new Float64Array(n) : null;
+  const tipKey = collect ? new Float64Array(n) : null;
+  // Kept across runs: the order changes little from one run to the next, so an insertion sort is nearly linear.
+  // One order per winning side (they run in opposite directions).
+  const orders = collect ? [Int16Array.from({ length: n }, (_, i) => i), Int16Array.from({ length: n }, (_, i) => i)] : [];
 
   for (let s = 0; s < nSims; s++) {
     // Draw every component every run (even for fixed units) so the random stream does not depend
@@ -957,12 +1215,56 @@ function simulate(
     for (let k = 0; k < nStates; k++) stateErr[k] = gauss() * unc.state;
     for (let k = 0; k < nDistricts; k++) districtErr[k] = gauss() * unc.district;
     let d = 0;
-    for (let i = 0; i < n; i++) {
-      if (fixed[i] === 1) { d += ev[i]; continue; }
-      if (fixed[i] === -1) continue;
-      let m = mean[i] + nat + regionErr[regionIdx[i]] + stateErr[stateIdx[i]];
-      if (districtIdx[i] >= 0) m += districtErr[districtIdx[i]];
-      if (m > 0) d += ev[i];
+    if (collect && simM && tipKey) {
+      // Same tally as below, plus each unit's margin (Safe picks too, around the model's mean) for the
+      // popular vote and the tipping point. No extra random draws, so the tally is identical.
+      let pv = 0;
+      const row = s * n;
+      for (let i = 0; i < n; i++) {
+        let m = mean[i] + nat + regionErr[regionIdx[i]] + stateErr[stateIdx[i]];
+        if (districtIdx[i] >= 0) m += districtErr[districtIdx[i]];
+        simM[i] = m;
+        pv += collect.weights[i] * m;
+        const dWon = fixed[i] === 1 || (fixed[i] === 0 && m > 0);
+        if (dWon) d += ev[i];
+        collect.carried[row + i] = dWon ? 1 : 0;
+      }
+      collect.ev[s] = d;
+      collect.popular[s] = pv;
+      if (d === TOTAL_EV - EV_TO_WIN + 1) {
+        collect.tipping[s] = -1;
+        collect.tippingMargin[s] = NaN;
+      } else {
+        const sign = d >= EV_TO_WIN ? 1 : -1;
+        for (let i = 0; i < n; i++) tipKey[i] = fixed[i] === 1 ? sign * Infinity : fixed[i] === -1 ? -sign * Infinity : sign * simM[i];
+        const order = orders[sign === 1 ? 0 : 1];
+        // Insertion sort: key descending, ties by unit order (as tippingPointOf).
+        for (let a = 1; a < n; a++) {
+          const x = order[a];
+          const kx = tipKey[x];
+          let b = a - 1;
+          while (b >= 0 && (tipKey[order[b]] < kx || (tipKey[order[b]] === kx && order[b] > x))) {
+            order[b + 1] = order[b];
+            b--;
+          }
+          order[b + 1] = x;
+        }
+        let cum = 0, tip = -1;
+        for (const i of order) {
+          cum += ev[i];
+          if (cum >= EV_TO_WIN) { tip = i; break; }
+        }
+        collect.tipping[s] = tip;
+        collect.tippingMargin[s] = tip >= 0 && fixed[tip] === 0 ? simM[tip] : NaN;
+      }
+    } else {
+      for (let i = 0; i < n; i++) {
+        if (fixed[i] === 1) { d += ev[i]; continue; }
+        if (fixed[i] === -1) continue;
+        let m = mean[i] + nat + regionErr[regionIdx[i]] + stateErr[stateIdx[i]];
+        if (districtIdx[i] >= 0) m += districtErr[districtIdx[i]];
+        if (m > 0) d += ev[i];
+      }
     }
     counts[d]++;
     evSum += d;
