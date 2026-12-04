@@ -1,34 +1,45 @@
 import type { Forecast, Rating, UnitProjection } from "../../lib/forecast/types";
 import { EV_TO_WIN, TOTAL_EV } from "../../lib/forecast/units";
-import { ratingFill } from "./colors";
-import { marginText, pctText, type Sides } from "./shared";
+import { ratingFill, shownRating } from "./colors";
+import { marginText, pctText, pickSide, type Sides } from "./shared";
 
 type Seg = { key: string; ev: number; fill: string; hatch?: boolean };
 
 /** Which side a unit counts for in the electoral-vote tally (same rule as the model). */
 function side(u: UnitProjection): "D" | "R" | "T" {
-  if (u.override) return u.override;
+  if (u.override) return pickSide(u.override) ?? "T";
   return u.margin > 0 ? "D" : u.margin < 0 ? "R" : "T";
 }
 
+/** The bar band a unit is drawn in: its picked rating, or the model's rating on the side it is counted for. */
+function band(u: UnitProjection, s: "D" | "R"): Rating {
+  const r = shownRating(u);
+  // A model rating that leans the other way than the counted side (only near an even margin) is drawn as Tossup.
+  return r === "Tossup" || r.endsWith(s) ? r : "Tossup";
+}
+
 /**
- * Segments in the same colours as the map and legend, outside in: the user's picks (hatched, strongest
- * shade), then Safe, Likely, Lean and Tossup-rated units (grey, on the side they are counted for), with
- * uncounted units (tossup picks hatched, exact ties plain grey) in the middle.
+ * Segments in the same colours as the map and legend, outside in: Safe, Likely, Lean and Tossup-rated
+ * units on the side they are counted for, each rating with the user's picks of it (hatched) on its outer
+ * edge, then uncounted units in the middle (tossup picks hatched, exact ties plain grey).
  */
 function segments(units: UnitProjection[]): Seg[] {
   const sum = (pred: (u: UnitProjection) => boolean) => units.filter(pred).reduce((a, u) => a + u.ev, 0);
-  const model = (s: "D" | "R", r: Rating) => sum((u) => !u.override && side(u) === s && u.rating === r);
+  const counted = (s: "D" | "R", r: Rating, picked: boolean) => sum((u) => side(u) === s && !!u.override === picked && band(u, s) === r);
   const out: Seg[] = [];
   const push = (seg: Seg) => {
     if (seg.ev) out.push(seg);
   };
-  push({ key: "D-pick", ev: sum((u) => u.override === "D"), fill: "var(--D-4)", hatch: true });
-  for (const r of ["Safe D", "Likely D", "Lean D", "Tossup"] as Rating[]) push({ key: `D-${r}`, ev: model("D", r), fill: ratingFill(r) });
+  for (const r of ["Safe D", "Likely D", "Lean D", "Tossup"] as Rating[]) {
+    push({ key: `D-${r}-pick`, ev: counted("D", r, true), fill: ratingFill(r), hatch: true });
+    push({ key: `D-${r}`, ev: counted("D", r, false), fill: ratingFill(r) });
+  }
   push({ key: "T-pick", ev: sum((u) => u.override === "T"), fill: "var(--mid)", hatch: true });
   push({ key: "T-even", ev: sum((u) => !u.override && side(u) === "T"), fill: "var(--mid)" });
-  for (const r of ["Tossup", "Lean R", "Likely R", "Safe R"] as Rating[]) push({ key: `R-${r}`, ev: model("R", r), fill: ratingFill(r) });
-  push({ key: "R-pick", ev: sum((u) => u.override === "R"), fill: "var(--R-4)", hatch: true });
+  for (const r of ["Tossup", "Lean R", "Likely R", "Safe R"] as Rating[]) {
+    push({ key: `R-${r}`, ev: counted("R", r, false), fill: ratingFill(r) });
+    push({ key: `R-${r}-pick`, ev: counted("R", r, true), fill: ratingFill(r), hatch: true });
+  }
   return out;
 }
 

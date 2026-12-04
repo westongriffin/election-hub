@@ -15,7 +15,7 @@ export function LiveBanner({ status, onOpen, active }: { status: LiveStatus; onO
     (s) => s.senate?.some((c) => c.total != null) || s.governor?.total != null || (s.house && Object.values(s.house.districts).some((d) => d.total != null)),
   ).length;
   const official = Object.values(f.states).filter((s) => s.senate?.[0]?.source === "openamerica" || s.house?.source === "openamerica" || s.governor?.source === "openamerica").length;
-  const state = oa?.final ? "All precincts reported" : oa?.live ? "Live" : oa?.stale ? "Live (feed lagging)" : "Unofficial";
+  const state = oa?.final ? "All precincts reported" : "Unofficial";
   return (
     <div className={`live-banner${active ? " active" : ""}`}>
       <span className="live-pill">
@@ -34,8 +34,8 @@ export function LiveBanner({ status, onOpen, active }: { status: LiveStatus; onO
         <a href="https://en.wikipedia.org/wiki/2026_United_States_elections" target="_blank" rel="noreferrer">
           Wikipedia
         </a>{" "}
-        (fetched {when(f.wikipedia?.fetchedAt ?? f.generatedAt)}). Race calls are media projections, not certified results.
-        {status.error ? ` Feed error: ${status.error}.` : ""}
+        (fetched {when(f.wikipedia?.fetchedAt ?? f.generatedAt)}). Updated daily at 7 a.m. Central until the results are final. Race calls are
+        media projections, not certified results.
       </span>
       {!active ? (
         <button type="button" onClick={onOpen}>

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import districtResults from "../data/district-results.json";
 import { stateCycle, usCycle } from "../lib/data";
-import { buildBaselines, decodeScenario, defaultMatchup, defaultScenario, encodeScenario, forecast } from "../lib/forecast/model";
+import { buildBaselines, decodeScenario, defaultMatchup, defaultScenario, encodeScenario, forecast, resolveMatchup } from "../lib/forecast/model";
 import type { Baseline, DistrictResults, PollsFile, Scenario, UnitCode } from "../lib/forecast/types";
 import { ELECTION_DAY } from "../lib/forecast/units";
 import { forecastQuery, isForecastHash, replaceForecastQuery } from "../lib/route";
@@ -14,13 +14,32 @@ import { NominationCards } from "../components/forecast/NominationCards";
 import { Methodology } from "../components/forecast/Methodology";
 import { Candidates } from "../components/forecast/Candidates";
 import { rampStyle } from "../components/forecast/colors";
-import { fmtCheck, fmtDate, marginText, nextOverride, sidesOf, type Override } from "../components/forecast/shared";
+import { fmtCheck, fmtDate, marginText, sidesOf, type Override } from "../components/forecast/shared";
 
 const POLLS_URL = "./data/polls-2028.json";
 const SIMS = 10_000;
-/** How often an open page looks for a newer poll file, and the least time between two looks. */
-const RECHECK_MS = 30 * 60_000;
-const MIN_GAP_MS = 10 * 60_000;
+/** Least time between two looks for a newer poll file when the tab is shown again. */
+const MIN_GAP_MS = 60 * 60_000;
+
+/** Date and hour of an instant in Central time. */
+function central(d: Date): { date: string; hour: number } {
+  const p = Object.fromEntries(
+    new Intl.DateTimeFormat("en-US", { timeZone: "America/Chicago", year: "numeric", month: "2-digit", day: "2-digit", hour: "2-digit", hourCycle: "h23" })
+      .formatToParts(d)
+      .map((x) => [x.type, x.value]),
+  );
+  return { date: `${p.year}-${p.month}-${p.day}`, hour: Number(p.hour) };
+}
+
+/** True when a 7 a.m. Central refresh has come due since the loaded file was checked (same rule as scripts/polls-due.mjs). */
+function dailyRefreshDue(f: PollsFile, now: Date): boolean {
+  const n = central(now);
+  if (n.hour < 7) return false;
+  const t = new Date(f.checkedAt ?? f.generatedAt);
+  if (Number.isNaN(t.getTime())) return false;
+  const c = central(t);
+  return c.date < n.date || (c.date === n.date && c.hour < 7);
+}
 /** Identifies one refresh of the poll file. */
 const stamp = (f: PollsFile) => `${f.checkedAt ?? ""}|${f.generatedAt}`;
 /** A recompute slower than this switches the sliders to debounced commits. */
@@ -37,12 +56,12 @@ function baselines(): Record<2020 | 2024, Baseline> {
 }
 
 /**
- * The label of the matchup shown instead, when the link's m= names a matchup the poll file no longer has
- * (checked on the raw parameter, before decodeScenario falls back to the default); else null.
+ * The label of the matchup shown instead, when the link's m= names a pairing that is neither in the poll file nor
+ * estimable from it (checked on the raw parameter, before decodeScenario falls back to the default); else null.
  */
 function lostMatchupNote(query: string, file: PollsFile, asOf: Date): string | null {
   const m = new URLSearchParams(query).get("m");
-  if (m == null || m === "" || file.matchups.some((x) => x.key === m)) return null;
+  if (m == null || m === "" || file.matchups.some((x) => x.key === m) || resolveMatchup(file, m, asOf)) return null;
   return defaultMatchup(file, asOf)?.label ?? "a generic Democrat against a generic Republican";
 }
 
@@ -62,8 +81,8 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
     document.title = "2028 Forecast · Election Hub";
   }, []);
 
-  // Load the poll file, then look for a newer one (the polls refresh daily at 7 a.m. Central) every
-  // RECHECK_MS while the page is open and whenever the tab comes back into view.
+  // Load the poll file once. The polls refresh daily at 7 a.m. Central, so a page left open looks for the new file
+  // only when its tab is shown again after that day's refresh has come due (at most once an hour).
   useEffect(() => {
     let alive = true;
     let lastTry = 0;
@@ -90,7 +109,7 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
       setScenario(decodeScenario(q, f, now));
     };
     const check = async () => {
-      if (Date.now() - lastTry < MIN_GAP_MS) return;
+      if (Date.now() - lastTry < MIN_GAP_MS || !current || !dailyRefreshDue(current, new Date())) return;
       lastTry = Date.now();
       try {
         const f = await get();
@@ -109,14 +128,12 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
         if (alive) setLoad({ status: "error", message: e instanceof Error ? e.message : String(e) });
       }
     })();
-    const timer = window.setInterval(check, RECHECK_MS);
     const onVisible = () => {
       if (document.visibilityState === "visible") void check();
     };
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       alive = false;
-      window.clearInterval(timer);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
@@ -151,7 +168,6 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
   }, [result]);
 
   const setOverride = useCallback((code: UnitCode, o: Override | undefined) => setScenario((s) => (s ? { ...s, overrides: withOverride(s.overrides, code, o) } : s)), []);
-  const cycle = useCallback((code: UnitCode) => setScenario((s) => (s ? { ...s, overrides: withOverride(s.overrides, code, nextOverride(s.overrides[code])) } : s)), []);
 
   const fc = result?.fc ?? null;
   const sides = fc ? sidesOf(fc.matchup) : null;
@@ -190,7 +206,7 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
         <p className="muted small tabular">
           {file ? `Polls checked daily at 7 a.m. Central, last ${fmtCheck(file.checkedAt ?? file.generatedAt)} · ` : ""}
           {fc ? `${fc.daysToElection} days to Election Day, ${fmtDate(ELECTION_DAY)}` : `Election Day ${fmtDate(ELECTION_DAY)}`}
-          {fc ? ` · ${fc.matchup.label}` : ""}
+          {fc ? ` · ${fc.matchup.label}${fc.matchup.estimate ? " (estimated, not yet polled)" : ""}` : ""}
         </p>
       </div>
 
@@ -213,7 +229,7 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
         <>
           {lostMatchup ? (
             <div className="card fc-state fc-note" role="status">
-              <span>The matchup in this link is no longer in the poll file; showing {lostMatchup} instead.</span>
+              <span>The matchup in this link is no longer in the poll file and cannot be estimated from it; showing {lostMatchup} instead.</span>
               <button type="button" className="fc-note-close" onClick={() => setLostMatchup(null)} aria-label="Dismiss this note">
                 ×
               </button>
@@ -228,17 +244,27 @@ export function Forecast2028({ isDark, onToggleTheme }: Props) {
               <div className="card-head">
                 <h2>Electoral map</h2>
                 <p>
-                  {fc.matchup.label} · popular vote {marginText(fc.nationalMargin, sides)}
+                  {fc.matchup.label}
+                  {fc.matchup.estimate ? (scenario.base === "polls" ? " (estimated)" : " (unpolled)") : ""} · popular vote {marginText(fc.nationalMargin, sides)}
                 </p>
               </div>
-              <ForecastMap units={unitsByCode} sides={sides} onCycle={cycle} />
+              <ForecastMap units={unitsByCode} sides={sides} onSet={setOverride} />
             </div>
 
             <div className="card span-4">
               <div className="card-head">
                 <h2>Your scenario</h2>
               </div>
-              <ScenarioPanel file={file} scenario={scenario} sides={sides} slow={slow} onChange={setScenario} onReset={() => setScenario(defaultScenario(file, asOf))} />
+              <ScenarioPanel
+                file={file}
+                asOf={asOf}
+                matchup={fc.matchup}
+                scenario={scenario}
+                sides={sides}
+                slow={slow}
+                onChange={setScenario}
+                onReset={() => setScenario(defaultScenario(file, asOf))}
+              />
             </div>
 
             <div className="card span-12">

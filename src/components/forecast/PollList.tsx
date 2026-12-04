@@ -108,7 +108,16 @@ export function PollList({ matchup, national, sides, asOf }: Props) {
         National polls · {matchup.national.length}
         {national.margin != null ? <span className="muted"> · weighted average {marginText(national.margin, sides)}</span> : null}
       </h3>
-      {matchup.national.length ? table(matchup.national, national) : <p className="muted small">No national polls for this matchup.</p>}
+      {matchup.national.length ? (
+        table(matchup.national, national)
+      ) : matchup.estimate ? (
+        <p className="muted small">
+          No polls of this pairing yet. Its national margin, {marginText(matchup.estimate.margin, sides)}, is estimated from {matchup.estimate.polls} national poll
+          {matchup.estimate.polls === 1 ? "" : "s"} of {matchup.estimate.basis.map((k) => k.split("|").join(" vs. ")).join(", ")}.
+        </p>
+      ) : (
+        <p className="muted small">No national polls for this matchup.</p>
+      )}
       <h3 style={{ marginTop: 18 }}>State polls</h3>
       {statePolls.length ? (
         statePolls.map((s) => (

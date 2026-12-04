@@ -45,13 +45,31 @@ export function Methodology({ file }: { file: PollsFile }) {
         <li>
           <strong>Simulation.</strong> 10,000 simulated elections draw one national error, one per region, one per state (shared with its districts)
           and one per district, so neighbouring states move together. Win probabilities, the 80% range of electoral votes and the 269–269 tie share
-          come from those runs. States you set to a party stay fixed; states you set to tossup are left out of the count above but still simulated.
+          come from those runs.
+        </li>
+        <li>
+          <strong>Your picks.</strong> Click a state to give it any rating colour. Safe locks it for that party in every simulated election. Likely
+          and Lean set its chance to 85% and 68% for that party, and Tossup to 50%: the simulation moves the state's average just enough to win that
+          often, so it still moves with the national and regional errors. In the electoral-vote count, Safe, Likely and Lean picks count for their
+          party and Tossup picks for neither. The table and tooltips keep showing the model's own margin.
         </li>
         <li>
           <strong>Ratings.</strong> From the chance of a Democratic win: Safe D at 95% or more, Likely D 80%, Lean D 60%, Tossup between 40% and 60%,
-          and the same thresholds for Republicans. The electoral-vote count gives each state to the side its projected margin favours. The tipping
-          point is the state that delivers the 270th vote when states are lined up from the winner's best to worst; none is marked
+          and the same thresholds for Republicans. The electoral-vote count gives each state to the side its projected margin favours, or to your
+          pick. The tipping point is the state that delivers the 270th vote when states are lined up from the winner's best to worst (your Safe
+          picks for the winner first and for the loser last; Likely, Lean and Tossup picks are placed at the margin that gives their chance, among
+          the other states); none is marked
           when the count is tied at 269, when neither side reaches 270, or when the 270th vote comes from a state you set to tossup.
+        </li>
+        <li>
+          <strong>Unpolled pairings.</strong> You can pick any Republican and Democrat who appear in a poll. When that pairing has not been polled,
+          its national margin is estimated by an additive fit across all polled head-to-heads: each candidate gets a strength (margin ≈ average +
+          the Democrat's strength − the Republican's), held toward zero when polls are few. A pairing is offered only when the polls link its two
+          candidates. Estimated pairings have no state polls. When the map starts from the poll projection, a 1.5-point error is added to the national error
+          in quadrature (√(national² + 1.5²)), which widens it only slightly; from the 2024 or 2020 result the estimate is not used. Polled head-to-heads lean on the same fit when their
+          polling is thin: the national average is (W × poll average + 0.5 × fit) / (W + 0.5), W being the summed poll weight, and the extra
+          error is scaled by the fit's share, so a heavily polled matchup barely moves while a one-poll matchup is pulled toward the fit.
+          Independents are offered only in three-way matchups that were polled.
         </li>
         <li>
           <strong>Electoral votes</strong> follow the 2020 census apportionment (unchanged for 2028). Maine and Nebraska award two votes statewide and

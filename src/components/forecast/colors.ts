@@ -4,7 +4,10 @@
 // The --D-1..4, --mid and --R-1..4 values are a copy of RAMP in src/components/UsMap.tsx (the
 // past-elections map). That file is the other copy: change both together so the two maps match.
 import type { CSSProperties } from "react";
+import { PICK_RATING } from "../../lib/forecast/model";
 import type { Rating, UnitProjection } from "../../lib/forecast/types";
+
+export { PICK_RATING };
 
 export const FORECAST_RAMP = {
   light: {
@@ -42,19 +45,19 @@ export function ratingFill(r: Rating): string {
   return side ? `var(--${side}-${step})` : "var(--mid)";
 }
 
-/** Fill for a unit: overrides use the strongest party shade (or neutral for tossup) and are hatched on top. */
+/** The rating a unit is shown with: the user's pick when there is one, else the model's rating. */
+export function shownRating(u: UnitProjection): Rating {
+  return u.override ? PICK_RATING[u.override] : u.rating;
+}
+
+/** Fill for a unit: a pick uses its rating's shade (the map hatches it on top), else the model's rating. */
 export function unitFill(u: UnitProjection): string {
-  if (u.override === "D") return "var(--D-4)";
-  if (u.override === "R") return "var(--R-4)";
-  if (u.override === "T") return "var(--mid)";
-  return ratingFill(u.rating);
+  return ratingFill(shownRating(u));
 }
 
 /** Whether text on top of a unit's fill should use the strong-contrast color. */
 export function strongFill(u: UnitProjection): boolean {
-  if (u.override === "D" || u.override === "R") return true;
-  if (u.override === "T") return false;
-  return ratingStep(u.rating).step >= 3;
+  return ratingStep(shownRating(u)).step >= 3;
 }
 
 /** Inline style for an HTML swatch of a unit (chips, phone buttons): its fill, also as --fc-fill so

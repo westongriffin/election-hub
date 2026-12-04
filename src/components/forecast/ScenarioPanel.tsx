@@ -1,10 +1,14 @@
-import { useEffect, useRef, useState } from "react";
-import type { PollsFile, Region, Scenario } from "../../lib/forecast/types";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { candidatesByParty, pairingKey, resolveMatchup } from "../../lib/forecast/model";
+import type { Matchup, MatchupCandidate, PollsFile, Region, Scenario } from "../../lib/forecast/types";
 import { REGIONS, UNITS } from "../../lib/forecast/units";
-import { shiftText, type Sides } from "./shared";
+import { marginText, shiftText, type Sides } from "./shared";
 
 type Props = {
   file: PollsFile;
+  asOf: Date;
+  /** The matchup the forecast shows (polled or estimated). */
+  matchup: Matchup;
   scenario: Scenario;
   sides: Sides;
   /** Recomputes are slow on this device: debounce slider drags. */
@@ -28,12 +32,11 @@ const REGION_STATES: Record<Region, string> = Object.fromEntries(
   ]),
 ) as Record<Region, string>;
 
-export function ScenarioPanel({ file, scenario, sides, slow, onChange, onReset }: Props) {
+export function ScenarioPanel({ file, asOf, matchup, scenario, sides, slow, onChange, onReset }: Props) {
   const [copied, setCopied] = useState<"idle" | "ok" | "fail">("idle");
   const copyTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(copyTimer.current), []);
 
-  const matchups = [...file.matchups].sort((a, b) => b.national.length - a.national.length || a.label.localeCompare(b.label));
   const overrideCount = Object.keys(scenario.overrides).length;
 
   const copy = async () => {
@@ -52,16 +55,13 @@ export function ScenarioPanel({ file, scenario, sides, slow, onChange, onReset }
   return (
     <div className="fc-panel">
       <div className="fc-panel-row">
-        <label className="fc-field">
-          <span className="fc-label">Matchup</span>
-          <select className="select" value={scenario.matchupKey} onChange={(e) => onChange({ ...scenario, matchupKey: e.target.value })}>
-            {matchups.map((m) => (
-              <option key={m.key} value={m.key}>
-                {m.label} ({m.national.length} national poll{m.national.length === 1 ? "" : "s"})
-              </option>
-            ))}
-          </select>
-        </label>
+        <MatchupPicker
+          file={file}
+          asOf={asOf}
+          matchup={matchup}
+          sides={sides}
+          scenarioBase={scenario.base}
+          onPick={(key) => onChange({ ...scenario, matchupKey: key })} />
         <div className="fc-field">
           <span className="fc-label" id="fc-base-label">
             Starting map
@@ -120,6 +120,164 @@ export function ScenarioPanel({ file, scenario, sides, slow, onChange, onReset }
         reproduces this scenario.
       </p>
     </div>
+  );
+}
+
+type PickerProps = {
+  file: PollsFile;
+  asOf: Date;
+  matchup: Matchup;
+  sides: Sides;
+  /** The starting map: an estimated pairing's margin and extra error apply only under the poll projection. */
+  scenarioBase: Scenario["base"];
+  onPick: (key: string) => void;
+};
+
+/** key: picking this option switches straight to that matchup (a candidate who has no pairing with the current opponent). */
+type Choice = { c: MatchupCandidate; ok: boolean; text: string; key?: string };
+
+/**
+ * One select per party. Any Republican can face any Democrat: a pairing nobody has polled is estimated from the
+ * candidates' other polled matchups when they are linked through them, else it is unavailable. A candidate with no
+ * pairing against the current opponent stays selectable and switches the other side to their most-polled valid
+ * opponent. An independent is offered only for three-way matchups that were polled.
+ */
+function MatchupPicker({ file, asOf, matchup, sides, scenarioBase, onPick }: PickerProps) {
+  const cands = useMemo(() => candidatesByParty(file, asOf), [file, asOf]);
+  const get = useMemo(() => {
+    const cache = new Map<string, Matchup | null>();
+    return (key: string): Matchup | null => {
+      if (!cache.has(key)) cache.set(key, resolveMatchup(file, key, asOf));
+      return cache.get(key) ?? null;
+    };
+  }, [file, asOf]);
+
+  if (!cands.R.length || !cands.D.length) return null;
+
+  const r = sides.R.short;
+  const d = sides.D.short;
+  const i = sides.I?.short ?? null;
+
+  /** The matchup a new Republican or Democrat leads to: with the current independent if polled, else without. */
+  const target = (rr: string, dd: string): { m: Matchup | null; dropsI: boolean } => {
+    const three = i ? get(pairingKey(rr, dd, i)) : null;
+    if (three) return { m: three, dropsI: false };
+    return { m: get(pairingKey(rr, dd)), dropsI: i != null };
+  };
+  /**
+   * For a candidate with no pairing against the current opponent: the matchup with their most-polled valid opponent
+   * (polled before estimated; the current independent kept where polled), else their most-polled polled matchup of
+   * any shape. Null when the candidate has no resolvable pairing at all.
+   */
+  const altFor = (c: MatchupCandidate, party: "R" | "D"): Matchup | null => {
+    let best: { m: Matchup; score: number } | null = null;
+    for (const o of party === "R" ? cands.D : cands.R) {
+      const { m } = party === "R" ? target(c.short, o.short) : target(o.short, c.short);
+      if (!m) continue;
+      const score = m.estimate ? -1 : m.national.length;
+      if (!best || score > best.score) best = { m, score };
+    }
+    if (best) return best.m;
+    for (const m of file.matchups) {
+      if (!m.candidates.some((x) => x.party === party && x.short === c.short)) continue;
+      if (!best || m.national.length > best.score) best = { m, score: m.national.length };
+    }
+    return best?.m ?? null;
+  };
+  const partyChoices = (list: MatchupCandidate[], party: "R" | "D"): Choice[] =>
+    list.map((c) => {
+      const current = c.short === (party === "R" ? r : d);
+      if (current) return { c, ok: true, text: c.name };
+      const { m, dropsI } = party === "R" ? target(c.short, d) : target(r, c.short);
+      if (m) {
+        const bits = [m.estimate ? "estimated" : null, dropsI && i ? `without ${i}` : null].filter(Boolean);
+        return { c, ok: true, text: bits.length ? `${c.name} (${bits.join(", ")})` : c.name };
+      }
+      const alt = altFor(c, party);
+      if (!alt) return { c, ok: false, text: `${c.name} (no polls to estimate from)` };
+      const others = alt.candidates.filter((x) => !(x.party === party && x.short === c.short)).map((x) => x.name);
+      const tail = alt.estimate ? ", estimated" : "";
+      return { c, ok: true, text: `${c.name} (with ${others.join(" and ")}${tail})`, key: alt.key };
+    });
+  const rChoices = partyChoices(cands.R, "R");
+  const dChoices = partyChoices(cands.D, "D");
+  const indChoices: Choice[] = cands.I.map((c) => {
+    const ok = c.short === i || get(pairingKey(r, d, c.short)) != null;
+    return { c, ok, text: ok ? c.name : `${c.name} (not polled with ${r} and ${d})` };
+  });
+
+  const choose = (rr: string, dd: string, ii: string | null) => {
+    let key = pairingKey(rr, dd, ii);
+    if (ii && !get(key)) key = pairingKey(rr, dd);
+    if (get(key)) onPick(key);
+  };
+  /** A party select changed: jump to the option's own matchup when it has one, else pair it with the current opponent. */
+  const pickParty = (choices: Choice[], v: string, pair: () => void) => {
+    const key = choices.find((ch) => ch.c.short === v)?.key;
+    if (key) onPick(key);
+    else pair();
+  };
+
+  const est = matchup.estimate;
+  const statePolls = Object.values(matchup.states).reduce((a, p) => a + p.length, 0);
+  const n = matchup.national.length;
+
+  return (
+    <fieldset className="fc-matchup">
+      <legend className="fc-label">Matchup</legend>
+      <PartySelect label="Republican" party="R" value={r} choices={rChoices} onChange={(v) => pickParty(rChoices, v, () => choose(v, d, i))} />
+      <PartySelect label="Democrat" party="D" value={d} choices={dChoices} onChange={(v) => pickParty(dChoices, v, () => choose(r, v, i))} />
+      {cands.I.length ? (
+        <PartySelect label="Independent" party="I" value={i ?? ""} choices={indChoices} none="None" onChange={(v) => choose(r, d, v || null)} />
+      ) : null}
+      <p className={`fc-match-note${est ? " est" : ""}`} aria-live="polite">
+        {est && scenarioBase === "polls" ? (
+          <>
+            <strong>No polls of this pairing yet.</strong> Estimated at {marginText(est.margin, sides)} from {est.polls} poll{est.polls === 1 ? "" : "s"} of
+            their other matchups, so its uncertainty is wider than a polled matchup&apos;s.
+          </>
+        ) : est ? (
+          <>
+            <strong>No polls of this pairing yet.</strong> The map starts from the {scenarioBase} result, so the estimate from their other matchups is not
+            used.
+          </>
+        ) : (
+          <>
+            {n} national poll{n === 1 ? "" : "s"}
+            {statePolls ? `, ${statePolls} state poll${statePolls === 1 ? "" : "s"}` : ""}
+          </>
+        )}
+      </p>
+    </fieldset>
+  );
+}
+
+type PartySelectProps = {
+  label: string;
+  party: "R" | "D" | "I";
+  value: string;
+  choices: Choice[];
+  /** Label of an empty first option (the independent's "None"). */
+  none?: string;
+  onChange: (short: string) => void;
+};
+
+function PartySelect({ label, party, value, choices, none, onChange }: PartySelectProps) {
+  return (
+    <label className="fc-party-field">
+      <span className="fc-party-label">
+        <span className={`fc-party-dot ${party}`} aria-hidden="true" />
+        {label}
+      </span>
+      <select className="select" value={value} onChange={(e) => onChange(e.target.value)}>
+        {none != null ? <option value="">{none}</option> : null}
+        {choices.map((ch) => (
+          <option key={ch.c.short} value={ch.c.short} disabled={!ch.ok}>
+            {ch.text}
+          </option>
+        ))}
+      </select>
+    </label>
   );
 }
 

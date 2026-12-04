@@ -12,9 +12,13 @@ import type {
   Average,
   Baseline,
   DistrictResults,
+  FParty,
   Forecast,
   Matchup,
+  MatchupCandidate,
+  MatchupEstimate,
   NominationAverage,
+  Override,
   Poll,
   PollsFile,
   Population,
@@ -59,6 +63,38 @@ const DEFAULT_NOMINATION_TOP = 10;
 const MIN_NOMINATION_COVERAGE = 0.25;
 
 const RATINGS: Rating[] = ["Safe D", "Likely D", "Lean D", "Tossup", "Lean R", "Likely R", "Safe R"];
+
+/** Every pick, from Safe D to Safe R (the order of RATINGS). */
+export const OVERRIDES: Override[] = ["D", "LikelyD", "LeanD", "T", "LeanR", "LikelyR", "R"];
+
+/**
+ * Probability the Democrat carries a unit the user picked. "D"/"R" lock the unit (1/0); Likely picks give the
+ * party 0.85, Lean picks 0.68, a Tossup pick 0.5.
+ */
+export const PICK_CHANCE: Record<Override, number> = { D: 1, LikelyD: 0.85, LeanD: 0.68, T: 0.5, LeanR: 0.32, LikelyR: 0.15, R: 0 };
+
+/** The rating a pick shows as. */
+export const PICK_RATING: Record<Override, Rating> = {
+  D: "Safe D", LikelyD: "Likely D", LeanD: "Lean D", T: "Tossup", LeanR: "Lean R", LikelyR: "Likely R", R: "Safe R",
+};
+
+/** The side a pick counts for in the electoral-vote tally (Tossup picks count for neither). */
+const PICK_SIDE: Record<Override, "D" | "R" | "T"> = { D: "D", LikelyD: "D", LeanD: "D", T: "T", LeanR: "R", LikelyR: "R", R: "R" };
+
+/** URL value (lower-cased) to pick; "d", "r" and "t" are the values of older links. */
+const PICK_BY_LOWER = new Map<string, Override>(OVERRIDES.map((o) => [o.toLowerCase(), o]));
+
+/** Extra national error (points, added in quadrature) for a matchup whose margin is estimated rather than polled. */
+export const ESTIMATE_SD = 1.5;
+/** Ridge penalty on the candidate effects in the estimate fit (not on the overall mean). */
+const ESTIMATE_RIDGE = 0.5;
+/**
+ * Prior weight of the fit when a polled two-way matchup's national average is shrunk toward it:
+ * national mean = (W * poll average + k * fit) / (W + k), on the same scale as ESTIMATE_RIDGE. A pairing resting on
+ * one nearly stale poll (W ~ 0.01) then follows the fit, like an unpolled pairing, while a well-polled one
+ * (W of 2 to 5) stays within a few tenths of its own average.
+ */
+const NATIONAL_FIT_PRIOR = ESTIMATE_RIDGE;
 
 /** URL parameter name for each region's shift. */
 const REGION_PARAM: Record<Region, string> = { Northeast: "rN", Midwest: "rM", South: "rS", West: "rW" };
@@ -314,6 +350,29 @@ function normalCdf(z: number): number {
   return z >= 0 ? 1 - erfc / 2 : erfc / 2;
 }
 
+/**
+ * Inverse of the standard normal CDF (Acklam's rational approximation, relative error < 1.2e-9).
+ * -Infinity at 0, Infinity at 1.
+ */
+export function normalInv(p: number): number {
+  if (!(p > 0)) return -Infinity;
+  if (!(p < 1)) return Infinity;
+  const a = [-3.969683028665376e1, 2.209460984245205e2, -2.759285104469687e2, 1.38357751867269e2, -3.066479806614716e1, 2.506628277459239];
+  const b = [-5.447609879822406e1, 1.615858368580409e2, -1.556989798598866e2, 6.680131188771972e1, -1.328068155288572e1];
+  const c = [-7.784894002430293e-3, -3.223964580411365e-1, -2.400758277161838, -2.549732539343734, 4.374664141464968, 2.938163982698783];
+  const d = [7.784695709041462e-3, 3.224671290700398e-1, 2.445134137142996, 3.754408661907416];
+  const lo = 0.02425;
+  if (p < lo) {
+    const q = Math.sqrt(-2 * Math.log(p));
+    return (((((c[0] * q + c[1]) * q + c[2]) * q + c[3]) * q + c[4]) * q + c[5]) / ((((d[0] * q + d[1]) * q + d[2]) * q + d[3]) * q + 1);
+  }
+  if (p > 1 - lo) return -normalInv(1 - p);
+  const q = p - 0.5;
+  const r = q * q;
+  return ((((((a[0] * r + a[1]) * r + a[2]) * r + a[3]) * r + a[4]) * r + a[5]) * q) /
+    (((((b[0] * r + b[1]) * r + b[2]) * r + b[3]) * r + b[4]) * r + 1);
+}
+
 // ---------------------------------------------------------------------------
 // Matchups and scenarios
 // ---------------------------------------------------------------------------
@@ -337,6 +396,234 @@ export function defaultMatchup(file: PollsFile, asOf: Date): Matchup | null {
     }
   }
   return best;
+}
+
+/** A candidate offered in the opponent pickers: one party's entry, with its national-poll count. */
+export type PartyCandidate = MatchupCandidate & {
+  /** National polls (not past the 730-day cutoff at asOf) across the polled matchups the candidate is in for this party. */
+  polls: number;
+};
+
+/**
+ * Candidates per party for the opponent pickers: everyone in a polled matchup. Republicans and Democrats come
+ * from two-way and three-way matchups, independents only from three-way ones (a candidate polled under two
+ * parties is listed under each). Ordered by national polls (not past the cutoff at asOf), then all their
+ * national polls, then name.
+ */
+export function candidatesByParty(file: PollsFile, asOf: Date): Record<FParty, PartyCandidate[]> {
+  const found: Record<FParty, Map<string, { c: MatchupCandidate; recent: number; all: number }>> = { R: new Map(), D: new Map(), I: new Map() };
+  for (const m of file?.matchups ?? []) {
+    const recent = m.national.filter((p) => pollAge(p, asOf) <= MAX_AGE_DAYS).length;
+    for (const c of m.candidates ?? []) {
+      if (c.party === "I" && m.candidates.length < 3) continue;
+      const map = found[c.party];
+      if (!map) continue;
+      const e = map.get(c.short) ?? { c: { name: c.name, short: c.short, party: c.party }, recent: 0, all: 0 };
+      e.recent += recent;
+      e.all += m.national.length;
+      map.set(c.short, e);
+    }
+  }
+  const list = (party: FParty): PartyCandidate[] =>
+    [...found[party].values()]
+      .sort((x, y) => y.recent - x.recent || y.all - x.all || x.c.name.localeCompare(y.c.name))
+      .map((e) => ({ ...e.c, polls: e.recent }));
+  return { R: list("R"), D: list("D"), I: list("I") };
+}
+
+/** Matchup key of a pairing, in the polls file's format: short names ordered R, D, I joined by "|". */
+export function pairingKey(r: string, d: string, i?: string | null): string {
+  return i ? `${r}|${d}|${i}` : `${r}|${d}`;
+}
+
+/** Two-way matchup's R and D candidates, or null when it is not one R against one D. */
+function twoWay(m: Matchup): { r: MatchupCandidate; d: MatchupCandidate } | null {
+  if (m.candidates?.length !== 2) return null;
+  const r = m.candidates.find((c) => c.party === "R");
+  const d = m.candidates.find((c) => c.party === "D");
+  return r && d ? { r, d } : null;
+}
+
+type EstimateFit = {
+  mu: number;
+  /** Democratic effect a_D by short name. */
+  a: Map<string, number>;
+  /** Republican effect b_R by short name. */
+  b: Map<string, number>;
+  /** Connected component of each candidate in the polled-pair graph, by "R:short" / "D:short". */
+  component: Map<string, number>;
+  /** The matchups the fit used, with their national averages. */
+  rows: { key: string; r: string; d: string; y: number; w: number; polls: number }[];
+};
+
+/** Solve A x = y in place by Gaussian elimination with partial pivoting (A square, non-singular). */
+function solveLinear(A: number[][], y: number[]): number[] {
+  const n = y.length;
+  for (let col = 0; col < n; col++) {
+    let piv = col;
+    for (let r = col + 1; r < n; r++) if (Math.abs(A[r][col]) > Math.abs(A[piv][col])) piv = r;
+    if (piv !== col) {
+      [A[col], A[piv]] = [A[piv], A[col]];
+      [y[col], y[piv]] = [y[piv], y[col]];
+    }
+    const p = A[col][col];
+    for (let r = col + 1; r < n; r++) {
+      const f = A[r][col] / p;
+      if (f === 0) continue;
+      for (let k = col; k < n; k++) A[r][k] -= f * A[col][k];
+      y[r] -= f * y[col];
+    }
+  }
+  const x = new Array<number>(n).fill(0);
+  for (let r = n - 1; r >= 0; r--) {
+    let s = y[r];
+    for (let k = r + 1; k < n; k++) s -= A[r][k] * x[k];
+    x[r] = s / A[r][r];
+  }
+  return x;
+}
+
+const fitCache = new WeakMap<PollsFile, Map<number, EstimateFit>>();
+
+/**
+ * Additive fit of the polled two-way matchups: y_m ~ mu + a_D - b_R, where y_m is the matchup's national
+ * average at asOf, weighted by the average's weightSum, with a ridge penalty of 0.5 on every a and b (not mu).
+ * Solved exactly from the normal equations. Cached per file and asOf day (the file is treated as immutable).
+ */
+function estimateFit(file: PollsFile, asOf: Date): EstimateFit {
+  const day = dateDay(asOf);
+  let byDay = file ? fitCache.get(file) : undefined;
+  const hit = byDay?.get(day);
+  if (hit) return hit;
+
+  const rows: EstimateFit["rows"] = [];
+  for (const m of file?.matchups ?? []) {
+    const tw = twoWay(m);
+    if (!tw) continue;
+    const avg = average(m.national, m, asOf);
+    if (avg.margin == null || !(avg.weightSum > 0)) continue;
+    rows.push({ key: m.key, r: tw.r.short, d: tw.d.short, y: avg.margin, w: avg.weightSum, polls: avg.polls });
+  }
+  const ds = [...new Set(rows.map((x) => x.d))];
+  const rs = [...new Set(rows.map((x) => x.r))];
+  const n = 1 + ds.length + rs.length;
+  const di = new Map(ds.map((s, i) => [s, 1 + i]));
+  const ri = new Map(rs.map((s, i) => [s, 1 + ds.length + i]));
+  const A = Array.from({ length: n }, () => new Array<number>(n).fill(0));
+  const y = new Array<number>(n).fill(0);
+  for (const row of rows) {
+    // Design row: +1 for mu, +1 for a_D, -1 for b_R.
+    const idx = [0, di.get(row.d)!, ri.get(row.r)!];
+    const sgn = [1, 1, -1];
+    for (let p = 0; p < 3; p++) {
+      y[idx[p]] += row.w * sgn[p] * row.y;
+      for (let q = 0; q < 3; q++) A[idx[p]][idx[q]] += row.w * sgn[p] * sgn[q];
+    }
+  }
+  for (let k = 1; k < n; k++) A[k][k] += ESTIMATE_RIDGE;
+  const x = rows.length ? solveLinear(A, y) : [0];
+
+  // Connected components of the polled-pair graph (union-find).
+  const parent = new Map<string, string>();
+  const find = (s: string): string => {
+    if (!parent.has(s)) parent.set(s, s);
+    let p = s;
+    while (parent.get(p) !== p) p = parent.get(p)!;
+    parent.set(s, p);
+    return p;
+  };
+  for (const row of rows) {
+    const u = find(`R:${row.r}`), v = find(`D:${row.d}`);
+    if (u !== v) parent.set(u, v);
+  }
+  const roots = new Map<string, number>();
+  const component = new Map<string, number>();
+  for (const node of parent.keys()) {
+    const root = find(node);
+    if (!roots.has(root)) roots.set(root, roots.size);
+    component.set(node, roots.get(root)!);
+  }
+
+  const fit: EstimateFit = {
+    mu: x[0],
+    a: new Map(ds.map((s) => [s, x[di.get(s)!]])),
+    b: new Map(rs.map((s) => [s, x[ri.get(s)!]])),
+    component,
+    rows,
+  };
+  if (file) {
+    if (!byDay) { byDay = new Map(); fitCache.set(file, byDay); }
+    byDay.set(day, fit);
+  }
+  return fit;
+}
+
+/**
+ * Estimated national margin (D minus R) for a Republican and a Democrat, by short name, from the additive fit
+ * of the polled two-way matchups (see estimateFit): margin = mu + a_D - b_R. Null when either candidate has no
+ * polled two-way matchup with a national average at asOf, or when the two are in different connected
+ * components of the polled-pair graph (nothing links their polls). Also defined for a polled pairing (its
+ * fitted value, not its poll average). rPolls/rWeight and dPolls/dWeight give each candidate's own evidence, so
+ * a side resting on one nearly stale poll is not mistaken for one backed by all of `polls`.
+ */
+export function estimateMargin(file: PollsFile, rShort: string, dShort: string, asOf: Date): MatchupEstimate | null {
+  const fit = estimateFit(file, asOf);
+  const cr = fit.component.get(`R:${rShort}`);
+  const cd = fit.component.get(`D:${dShort}`);
+  if (cr === undefined || cd === undefined || cr !== cd) return null;
+  const basis = fit.rows.filter((x) => x.r === rShort || x.d === dShort);
+  const rRows = fit.rows.filter((x) => x.r === rShort);
+  const dRows = fit.rows.filter((x) => x.d === dShort);
+  return {
+    margin: fit.mu + fit.a.get(dShort)! - fit.b.get(rShort)!,
+    basis: basis.map((x) => x.key),
+    polls: basis.reduce((s, x) => s + x.polls, 0),
+    rPolls: rRows.reduce((s, x) => s + x.polls, 0),
+    rWeight: rRows.reduce((s, x) => s + x.w, 0),
+    dPolls: dRows.reduce((s, x) => s + x.polls, 0),
+    dWeight: dRows.reduce((s, x) => s + x.w, 0),
+  };
+}
+
+/**
+ * The matchup for a key: the polled matchup with that key, or for an unpolled two-way pairing ("R short|D short",
+ * both candidates from candidatesByParty) a matchup with no polls whose margin is estimated (estimateMargin).
+ * A polled matchup whose national polls are all past the cutoff at asOf counts as unpolled: a two-way one comes
+ * back as a copy of itself (its old polls kept for display, all with weight 0) carrying an estimate with
+ * stale: true, a three-way one (or a two-way one the remaining polls do not link) is null.
+ * Null when the key is none of these: unknown candidates, an unpolled three-way pairing, or a pairing the polls
+ * do not link.
+ */
+export function resolveMatchup(file: PollsFile, key: string, asOf: Date): Matchup | null {
+  if (!key) return null;
+  const polled = (file?.matchups ?? []).find((m) => m.key === key);
+  if (polled) {
+    const avg = average(polled.national, polled, asOf);
+    if (avg.margin != null && avg.weightSum > 0) return polled;
+    const tw = twoWay(polled);
+    const estimate = tw ? estimateMargin(file, tw.r.short, tw.d.short, asOf) : null;
+    if (!estimate) return null;
+    return { ...polled, estimate: polled.national.length ? { ...estimate, stale: true } : estimate };
+  }
+  const parts = key.split("|");
+  if (parts.length !== 2) return null;
+  const cands = candidatesByParty(file, asOf);
+  const r = cands.R.find((c) => c.short === parts[0]);
+  const d = cands.D.find((c) => c.short === parts[1]);
+  if (!r || !d) return null;
+  const estimate = estimateMargin(file, r.short, d.short, asOf);
+  if (!estimate) return null;
+  return {
+    key: pairingKey(r.short, d.short),
+    label: `${r.name} vs. ${d.name}`,
+    candidates: [
+      { name: r.name, short: r.short, party: "R" },
+      { name: d.name, short: d.short, party: "D" },
+    ],
+    national: [],
+    states: {},
+    estimate,
+  };
 }
 
 function zeroRegions(): Record<Region, number> {
@@ -367,7 +654,7 @@ function fmtShift(n: number): string {
 /**
  * Scenario as a query string (no leading "?"), listing only values that differ from defaultScenario:
  *   m=matchup key, b=polls|2024|2020, s=national shift, rN/rM/rS/rW=region shifts,
- *   o=overrides in unit order, e.g. "PA:D,GA:R,ME-2:T". The default scenario encodes to "".
+ *   o=picks in unit order, e.g. "PA:LeanD,GA:R,ME-2:T" (the OVERRIDES strings). The default scenario encodes to "".
  * m= is written whenever the matchup differs from the default or anything else is written (so a
  * shared link keeps its matchup after the default matchup changes); never for an empty key.
  */
@@ -381,22 +668,28 @@ export function encodeScenario(s: Scenario, file: PollsFile, asOf: Date): string
     const v = normShift(s.regionShift?.[r]);
     if (v !== 0) parts.push(`${REGION_PARAM[r]}=${fmtShift(v)}`);
   }
-  const o = UNITS.filter((u) => {
-    const v = s.overrides?.[u.code];
-    return v === "D" || v === "R" || v === "T";
-  }).map((u) => `${u.code}:${s.overrides[u.code]}`);
+  const o = UNITS.filter((u) => isOverride(s.overrides?.[u.code])).map((u) => `${u.code}:${s.overrides[u.code]}`);
   if (o.length) parts.push(`o=${o.join(",")}`);
   if (s.matchupKey && (s.matchupKey !== def.matchupKey || parts.length)) parts.unshift(`m=${encodeURIComponent(s.matchupKey)}`);
   return parts.join("&");
 }
 
-/** Inverse of encodeScenario. Unknown parameters are ignored; invalid values fall back to the defaults. */
+/** True for one of the seven pick strings (OVERRIDES). */
+export function isOverride(x: unknown): x is Override {
+  return typeof x === "string" && (OVERRIDES as string[]).includes(x);
+}
+
+/**
+ * Inverse of encodeScenario. Unknown parameters are ignored; invalid values fall back to the defaults.
+ * m= is kept when it resolves (a polled matchup or an estimable pairing, see resolveMatchup). Pick values are
+ * read case-insensitively, so older links (o=PA:D,GA:t) still work.
+ */
 export function decodeScenario(q: string, file: PollsFile, asOf: Date): Scenario {
   const s = defaultScenario(file, asOf);
   const params = new URLSearchParams((q ?? "").replace(/^[?#]/, ""));
 
   const m = params.get("m");
-  if (m != null && (file?.matchups ?? []).some((x) => x.key === m)) s.matchupKey = m;
+  if (m != null && resolveMatchup(file, m, asOf)) s.matchupKey = m;
 
   const b = params.get("b");
   if (b === "polls" || b === "2024" || b === "2020") s.base = b;
@@ -410,8 +703,10 @@ export function decodeScenario(q: string, file: PollsFile, asOf: Date): Scenario
   const o = params.get("o");
   if (o) {
     for (const item of o.split(",")) {
-      const [code, side] = item.split(":").map((x) => (x ?? "").trim().toUpperCase());
-      if (code && UNIT_BY_CODE[code] && (side === "D" || side === "R" || side === "T")) s.overrides[code] = side;
+      const [rawCode, rawPick] = item.split(":");
+      const code = (rawCode ?? "").trim().toUpperCase();
+      const pick = PICK_BY_LOWER.get((rawPick ?? "").trim().toLowerCase());
+      if (code && UNIT_BY_CODE[code] && pick) s.overrides[code] = pick;
     }
   }
   return s;
@@ -473,8 +768,12 @@ function genericMatchup(key: string): Matchup {
  * Project every unit and simulate the Electoral College for a scenario.
  *
  * Unit means (two-party margin, D minus R):
- *   base "polls": national mean = weighted national poll margin of the matchup (2024 national
- *     margin when there are no polls) + national shift. Swing mean = unit's 2024 margin +
+ *   base "polls": national mean = M + national shift, where for a two-way matchup with a usable national
+ *     poll average P (summed weight W) and the additive fit's value F for the pairing (estimateMargin),
+ *     M = (W * P + k * F) / (W + k) with k = NATIONAL_FIT_PRIOR (0.5), so thin polling leans on the fit;
+ *     M = F for an estimated matchup (no usable polls: unpolled, or polled but all past the cutoff);
+ *     M = P for a three-way matchup; the 2024 national margin when there is neither.
+ *     forecast.nationalBlend reports P, W, F and the fit share k / (W + k). Swing mean = unit's 2024 margin +
  *     (national mean - 2024 national margin) + region shift. Where the unit has state polls for the
  *     matchup, with W their summed weight and w = W / (W + 1.5):
  *     mean = w * (state poll average + national shift + region shift) + (1 - w) * swing mean.
@@ -484,7 +783,15 @@ function genericMatchup(key: string): Matchup {
  *
  * Simulation: per run, one national error, one per region, one per state (shared by a state's
  * statewide unit and its districts) and one per district; a unit goes D when mean + errors > 0.
- * D/R overrides are fixed; T overrides are simulated normally (they only leave the EV tally).
+ * With base "polls", the national error sd gains ESTIMATE_SD * fitShare in quadrature (so does every unit's
+ * sd): the full ESTIMATE_SD for an estimated matchup, a small amount for a well-polled one, none for a
+ * three-way matchup or a past-result base.
+ *
+ * Picks (scenario.overrides): "D"/"R" are fixed (pD 1/0). Likely, Lean and Tossup picks set pD to
+ * PICK_CHANCE and are simulated around pickMargin = sd * normalInv(pD) instead of the model's mean, so the
+ * unit's own chance matches the pick while it keeps sharing the national, regional and state errors. Their
+ * margin stays the model's; rating is the picked rating. In the EV tally Likely/Lean picks count for their
+ * party and Tossup picks for neither.
  */
 export function forecast(
   file: PollsFile,
@@ -496,22 +803,37 @@ export function forecast(
   const nSims = Math.max(1, Math.floor(opts?.sims ?? DEFAULT_SIMS));
   const seed = opts?.seed ?? DEFAULT_SEED;
   const days = daysUntil(asOf);
-  const unc = uncertainty(days);
   const b2024 = baselines[2024];
   const nationalShift = scenario.nationalShift ?? 0;
   const regionShift = (r: Region) => scenario.regionShift?.[r] ?? 0;
   const overrides = scenario.overrides ?? {};
 
+  const fallback = defaultMatchup(file, asOf);
   const matchup =
-    (file?.matchups ?? []).find((m) => m.key === scenario.matchupKey) ??
-    defaultMatchup(file, asOf) ??
+    resolveMatchup(file, scenario.matchupKey ?? "", asOf) ??
+    (fallback ? resolveMatchup(file, fallback.key, asOf) ?? fallback : null) ??
     genericMatchup(scenario.matchupKey ?? "");
   const national = average(matchup.national, matchup, asOf);
+  const unc = uncertainty(days);
 
   // National mean.
   let nationalMargin: number;
-  if (scenario.base === "polls") nationalMargin = (national.margin ?? b2024.national) + nationalShift;
-  else nationalMargin = baselines[scenario.base].national + nationalShift;
+  let nationalBlend: Forecast["nationalBlend"];
+  if (scenario.base === "polls") {
+    const hasPolls = national.margin != null && national.weightSum > 0;
+    const tw = twoWay(matchup);
+    // A polled two-way matchup is shrunk toward the fit; an unpolled (or stale) one takes the fit outright.
+    const fit = hasPolls ? (tw ? estimateMargin(file, tw.r.short, tw.d.short, asOf) : null) : matchup.estimate ?? null;
+    const W = hasPolls ? national.weightSum : 0;
+    const P = hasPolls ? national.margin! : 0;
+    // Share of the mean taken from the fit: k / (W + k), so 1 for an unpolled pairing, 0 without a fit.
+    const fitShare = fit ? NATIONAL_FIT_PRIOR / (W + NATIONAL_FIT_PRIOR) : 0;
+    const mean = fit ? (1 - fitShare) * P + fitShare * fit.margin : hasPolls ? P : b2024.national;
+    const extraSd = ESTIMATE_SD * fitShare;
+    if (extraSd > 0) unc.national = Math.sqrt(unc.national ** 2 + extraSd ** 2);
+    nationalMargin = mean + nationalShift;
+    nationalBlend = { pollMargin: hasPolls ? P : null, pollWeight: W, fitMargin: fit ? fit.margin : null, fitShare, extraSd, margin: mean };
+  } else nationalMargin = baselines[scenario.base].national + nationalShift;
   const swing = nationalMargin - b2024.national;
 
   // Poll-based means: the national swing, blended with the unit's own state polls where it has any.
@@ -564,10 +886,14 @@ export function forecast(
     }
     const sd = Math.sqrt(unc.national ** 2 + unc.region ** 2 + unc.state ** 2 + (u.district ? unc.district ** 2 : 0));
     const ov = overrides[u.code];
-    const pD = ov === "D" ? 1 : ov === "R" ? 0 : normalCdf(mean / sd);
-    const rating: Rating = ov === "T" ? "Tossup" : ratingFor(pD);
+    const pick = isOverride(ov) ? ov : undefined;
+    const pD = pick ? PICK_CHANCE[pick] : normalCdf(mean / sd);
+    const rating: Rating = pick ? PICK_RATING[pick] : ratingFor(pD);
     const proj: UnitProjection = { code: u.code, name: u.name, ev: u.ev, region: u.region, margin: mean, sd, pD, rating, source, statePolls };
-    if (ov === "D" || ov === "R" || ov === "T") proj.override = ov;
+    if (pick) {
+      proj.override = pick;
+      if (pick !== "D" && pick !== "R") proj.pickMargin = pick === "T" ? 0 : sd * normalInv(pD);
+    }
     return proj;
   });
 
@@ -575,7 +901,7 @@ export function forecast(
   const ev = { D: 0, R: 0, T: 0 };
   const evByRating = Object.fromEntries(RATINGS.map((r) => [r, 0])) as Record<Rating, number>;
   for (const u of units) {
-    const side = u.override ?? (u.margin > 0 ? "D" : u.margin < 0 ? "R" : "T");
+    const side = u.override ? PICK_SIDE[u.override] : u.margin > 0 ? "D" : u.margin < 0 ? "R" : "T";
     ev[side] += u.ev;
     evByRating[u.rating] += u.ev;
   }
@@ -583,7 +909,9 @@ export function forecast(
   const sims = simulate(units, unc, nSims, seed);
   const tippingPoint = ev.D === ev.R ? null : tippingPointOf(units, ev.D > ev.R ? "D" : "R", ev);
 
-  return { asOf: isoOf(asOf), daysToElection: days, matchup, national, nationalMargin, units, ev, evByRating, sims, tippingPoint };
+  const out: Forecast = { asOf: isoOf(asOf), daysToElection: days, matchup, national, nationalMargin, units, ev, evByRating, sims, tippingPoint };
+  if (nationalBlend) out.nationalBlend = nationalBlend;
+  return out;
 }
 
 /** Monte Carlo over the units; see forecast() for the error structure. */
@@ -599,12 +927,12 @@ function simulate(
   const regionIdx = new Int32Array(n);
   const stateIdx = new Int32Array(n);
   const districtIdx = new Int32Array(n); // -1 for statewide units
-  const fixed = new Int8Array(n); // 1 = D, -1 = R, 0 = simulated (incl. T overrides)
+  const fixed = new Int8Array(n); // 1 = D, -1 = R, 0 = simulated (incl. Likely/Lean/Tossup picks, around pickMargin)
   const stateIndex = new Map<string, number>();
   let nDistricts = 0;
   units.forEach((p, i) => {
     const u = UNIT_BY_CODE[p.code];
-    mean[i] = p.margin;
+    mean[i] = p.pickMargin ?? p.margin;
     ev[i] = p.ev;
     regionIdx[i] = Math.max(0, REGIONS.indexOf(u.region));
     if (!stateIndex.has(u.state)) stateIndex.set(u.state, stateIndex.size);
@@ -666,16 +994,17 @@ function simulate(
 
 /**
  * The unit that delivers the 270th electoral vote for `side`: units ordered from the strongest for
- * `side` to the weakest (overrides for `side` first, overrides against it last, T overrides at a
- * margin of 0; ties by unit order), accumulating electoral votes until 270.
+ * `side` to the weakest (Safe picks for `side` first, Safe picks against it last; Likely, Lean and
+ * Tossup picks at their pickMargin, so a Tossup pick sits at 0; other units at their margin; ties by
+ * unit order), accumulating electoral votes until 270.
  * Null when `side` has fewer than 270 in the electoral-vote tally `ev`, or when the unit that
- * crosses 270 is a T override.
+ * crosses 270 is a Tossup pick.
  */
 function tippingPointOf(units: UnitProjection[], side: "D" | "R", ev: { D: number; R: number }): UnitCode | null {
   if (ev[side] < EV_TO_WIN) return null;
   const sign = side === "D" ? 1 : -1;
   const key = (u: UnitProjection) =>
-    u.override === "D" ? sign * Infinity : u.override === "R" ? -sign * Infinity : u.override === "T" ? 0 : sign * u.margin;
+    u.override === "D" ? sign * Infinity : u.override === "R" ? -sign * Infinity : sign * (u.pickMargin ?? u.margin);
   const order = units.map((u, i) => ({ u, i, k: key(u) }));
   order.sort((a, b) => b.k - a.k || a.i - b.i);
   let cum = 0;

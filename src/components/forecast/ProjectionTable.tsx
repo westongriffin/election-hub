@@ -1,5 +1,5 @@
 import type { UnitCode, UnitProjection } from "../../lib/forecast/types";
-import { Chip, sourceText, unitMarginText, useMediaQuery, winText, type Override, type Sides } from "./shared";
+import { Chip, PICKS, USE_MODEL_LABEL, isLockPick, pickLabel, sourceText, unitMarginText, useMediaQuery, winText, type Override, type Sides } from "./shared";
 
 type Props = {
   units: UnitProjection[];
@@ -33,7 +33,7 @@ export function ProjectionTable({ units, sides, tippingPoint, onSet }: Props) {
               <div className="fc-plist-facts tabular">
                 <Chip u={u} sides={sides} />
                 <span className={marginClass(u)}>{unitMarginText(u, sides)}</span>
-                {u.override === "D" || u.override === "R" ? null : <span className="muted">{u.override === "T" ? `model: ${winText(u, sides)}` : winText(u, sides)}</span>}
+                {isLockPick(u.override) ? null : <span className="muted">{winText(u, sides)}</span>}
               </div>
             </li>
           );
@@ -76,7 +76,7 @@ export function ProjectionTable({ units, sides, tippingPoint, onSet }: Props) {
                   <Chip u={u} sides={sides} />
                 </td>
                 <td className={marginClass(u)}>{unitMarginText(u, sides)}</td>
-                <td className={u.override ? "muted" : undefined}>{u.override === "T" ? `model: ${winText(u, sides)}` : winText(u, sides)}</td>
+                <td className={u.override ? "muted" : undefined}>{winText(u, sides)}</td>
                 <td className="left muted">{sourceText(u)}</td>
                 <td className="left">
                   <PickSelect u={u} sides={sides} onSet={onSet} />
@@ -98,10 +98,12 @@ function PickSelect({ u, sides, onSet }: { u: UnitProjection; sides: Sides; onSe
       aria-label={`${u.name}: your pick`}
       onChange={(e) => onSet(u.code, e.target.value === "model" ? undefined : (e.target.value as Override))}
     >
-      <option value="model">Model</option>
-      <option value="D">{sides.D.short}</option>
-      <option value="R">{sides.R.short}</option>
-      <option value="T">Tossup</option>
+      <option value="model">{USE_MODEL_LABEL}</option>
+      {PICKS.map((o) => (
+        <option key={o} value={o}>
+          {pickLabel(o, sides)}
+        </option>
+      ))}
     </select>
   );
 }

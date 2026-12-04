@@ -1,19 +1,19 @@
 name: Deploy
 
 # Builds the site and publishes it to GitHub Pages (election.wes-griffin.com).
-# The hourly run refreshes the unofficial 2026 results from Open America and Wikipedia
-# before each build. The page itself also polls Open America in the browser.
-# The 2028 polls refresh once a day, on the first run at or after 7 a.m. Central (scripts/polls-due.mjs);
-# the two daily crons are 7:05 a.m. Central in winter (13:05 UTC) and in summer (12:05 UTC), and the
-# hourly runs catch up if GitHub delays or drops them. A manual run always refreshes the polls.
-# Once certified 2026 data is folded into the data build, delete the hourly cron (keep the 7 a.m. ones).
+# Data refreshes once a day, on the first run at or after 7 a.m. Central (scripts/polls-due.mjs):
+#   - the unofficial 2026 results (Open America + Wikipedia race calls), until Open America marks the count final;
+#   - the 2028 polls (Wikipedia, VoteHub, PollCheck, FEC).
+# The crons are 7:05 a.m. Central in summer (12:05 UTC) and winter (13:05 UTC), plus two later catch-up runs in
+# case GitHub delays or drops one. A scheduled run with nothing due stops after the check job (no deploy).
+# Pushes deploy the data already published; a manual run refreshes both.
 # GitHub pauses scheduled workflows after 60 days without commits; re-enable from the Actions tab if needed.
 on:
   push:
     branches: [main]
   schedule:
-    - cron: "17 * * * *" # hourly, off the top of the hour (2026 results)
-    - cron: "5 12,13 * * *" # 7:05 a.m. Central in summer and in winter (2028 polls)
+    - cron: "5 12,13 * * *" # 7:05 a.m. Central in summer and in winter
+    - cron: "35 14,16 * * *" # catch-ups, if GitHub dropped the 7 a.m. run
   workflow_dispatch:
 
 permissions:
@@ -26,7 +26,30 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Decides from the deployed files whether a daily refresh is due, so scheduled runs with nothing to do skip the build.
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      live: ${{ steps.live.outputs.live }}
+      polls: ${{ steps.polls.outputs.polls }}
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Fetch the deployed data files
+        run: |
+          curl -fsSL --max-time 30 https://election.wes-griffin.com/live/2026.json -o /tmp/live.json || cp public/live/2026.json /tmp/live.json
+          curl -fsSL --max-time 30 https://election.wes-griffin.com/data/polls-2028.json -o /tmp/polls.json || cp public/data/polls-2028.json /tmp/polls.json
+
+      - id: live
+        run: node scripts/polls-due.mjs /tmp/live.json live
+
+      - id: polls
+        run: node scripts/polls-due.mjs /tmp/polls.json polls
+
   build:
+    needs: check
+    if: github.event_name != 'schedule' || needs.check.outputs.live == 'true' || needs.check.outputs.polls == 'true'
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -55,6 +78,7 @@ jobs:
       # The script keeps the last good data for anything a source fails to return. A hard failure or a
       # timeout leaves the seeded file in place and the build continues.
       - name: Refresh live 2026 results
+        if: needs.check.outputs.live == 'true'
         timeout-minutes: 8
         continue-on-error: true
         run: npm run data:live
@@ -78,14 +102,9 @@ jobs:
             echo "using the committed polls file"
           fi
 
-      # Once a day, at the first run at or after 7 a.m. Central, or on a manual run.
-      - name: Is the 2028 poll refresh due?
-        id: polls
-        run: node scripts/polls-due.mjs public/data/polls-2028.json
-
       # Reads the 2028 polls from every source. Keeps the last good data for any source that fails.
       - name: Refresh 2028 polls
-        if: steps.polls.outputs.due == 'true'
+        if: needs.check.outputs.polls == 'true'
         timeout-minutes: 8
         continue-on-error: true
         env:

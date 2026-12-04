@@ -30,6 +30,31 @@ export type Poll = {
 
 export type MatchupCandidate = { name: string; short: string; party: FParty };
 
+/**
+ * A head-to-head built for a pairing nobody has polled yet: its national margin is estimated from the polled
+ * matchups of the same candidates (see model.ts estimateMargin). Such a matchup has national: [] and states: {},
+ * except a stale one (stale: true), which keeps its old polls.
+ */
+export type MatchupEstimate = {
+  /** Estimated two-party margin, D minus R, in points. */
+  margin: number;
+  /** Keys of the polled two-way matchups the estimate draws on (those including either candidate). */
+  basis: string[];
+  /** National polls behind those matchups. */
+  polls: number;
+  /**
+   * Each candidate's own evidence: national polls and summed poll weight (W) of the polled two-way matchups that
+   * include the Republican (rPolls/rWeight) or the Democrat (dPolls/dWeight). A side with weight well under 0.5
+   * is estimated as roughly a generic candidate of the party, however large `polls` is.
+   */
+  rPolls?: number;
+  rWeight?: number;
+  dPolls?: number;
+  dWeight?: number;
+  /** True when the pairing was polled but every national poll is past the 730-day cutoff, so it is estimated. */
+  stale?: boolean;
+};
+
 export type Matchup = {
   /** Candidate surnames ordered R, D, I and joined by "|", e.g. "Vance|Newsom" or "Vance|Newsom|Rodgers". */
   key: string;
@@ -39,6 +64,8 @@ export type Matchup = {
   national: Poll[];
   /** State or district polls keyed by UnitCode. */
   states: Record<UnitCode, Poll[]>;
+  /** Present only on a matchup built by the model for an unpolled pairing. Never in the polls file. */
+  estimate?: MatchupEstimate;
 };
 
 export type PrimaryPoll = {
@@ -114,15 +141,27 @@ export type Baseline = { year: 2020 | 2024; national: number; units: Record<Unit
 
 export type Rating = "Safe D" | "Likely D" | "Lean D" | "Tossup" | "Lean R" | "Likely R" | "Safe R";
 
+/**
+ * A user's pick for one unit: any rating colour. "D" and "R" are Safe (the unit is locked to that party, as before);
+ * "LikelyD"/"LeanD"/"LeanR"/"LikelyR" set the unit's win chance (see PICK_CHANCE in model.ts) and count for that
+ * party in the electoral-vote tally; "T" (Tossup) sets it to 50% and counts for neither side in the tally.
+ * The same strings are used in the URL (o=PA:LeanD,GA:R); "D", "R" and "T" keep old links working.
+ */
+export type Override = "D" | "LikelyD" | "LeanD" | "T" | "LeanR" | "LikelyR" | "R";
+
 /** A user's custom situation. Shifts are percentage points of two-party margin; positive moves toward D. */
 export type Scenario = {
+  /**
+   * Matchup key: a polled matchup's key, or for an unpolled two-way pairing the same format ("R surname|D surname",
+   * using the candidates' short names), which the model resolves to an estimated matchup.
+   */
   matchupKey: string;
   /** Where unit means come from: the poll model, or a past result as the starting map. */
   base: "polls" | "2024" | "2020";
   nationalShift: number;
   regionShift: Record<Region, number>;
-  /** Clicked states: forced to a party, or "T" (tossup: not counted for either side in the EV tally). */
-  overrides: Record<UnitCode, "D" | "R" | "T">;
+  /** Units the user picked a rating colour for. */
+  overrides: Record<UnitCode, Override>;
 };
 
 export type Average = {
@@ -157,7 +196,10 @@ export type UnitProjection = {
   source: "state polls + national" | "national swing" | "2024 result" | "2020 result";
   /** Number of the unit's own state polls that contributed (0 when none). */
   statePolls: number;
-  override?: "D" | "R" | "T";
+  /** The user's pick. With a pick, margin stays the model's margin and pD/rating follow the pick. */
+  override?: Override;
+  /** With a Likely/Lean/Tossup pick: the mean the simulation uses so the unit's chance matches the pick. */
+  pickMargin?: number;
 };
 
 export type Forecast = {
@@ -167,10 +209,18 @@ export type Forecast = {
   national: Average;
   /** National mean after the scenario's national shift. */
   nationalMargin: number;
+  /**
+   * With base "polls": how the national mean (before the shift) was formed. pollMargin/pollWeight are the
+   * matchup's national poll average and its summed weight W (null/0 without usable polls); fitMargin is the
+   * additive fit's value for the pairing (null for a three-way or generic matchup); fitShare = k / (W + k) is
+   * the share taken from the fit (1 for an estimated matchup, 0 without a fit); extraSd = ESTIMATE_SD * fitShare
+   * is the national error added in quadrature; margin is the resulting mean. Absent for past-result bases.
+   */
+  nationalBlend?: { pollMargin: number | null; pollWeight: number; fitMargin: number | null; fitShare: number; extraSd: number; margin: number };
   units: UnitProjection[];
-  /** Electoral votes by favoured side with overrides applied; T = tossup overrides only. */
+  /** Electoral votes by favoured side with picks applied (Likely/Lean picks count for their party); T = Tossup picks only. */
   ev: { D: number; R: number; T: number };
-  /** Electoral votes by rating bucket (overrides counted as Safe for their party, T as Tossup). */
+  /** Electoral votes by rating bucket (picks counted under the rating picked). */
   evByRating: Record<Rating, number>;
   sims: {
     n: number;

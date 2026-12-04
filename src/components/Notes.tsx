@@ -108,7 +108,7 @@ export function Notes() {
               </li>
             ))}
             <li>
-              Live 2026 counts: official state election offices via{" "}
+              2026 counts (unofficial, updated daily at 7 a.m. Central until final): official state election offices via{" "}
               <a href="https://openamerica.io/elections/" target="_blank" rel="noreferrer">
                 Open America (openamerica.io)
               </a>

@@ -1,10 +1,38 @@
 // Formatting helpers shared by the 2028 forecast components (colours live in colors.ts).
 import { useCallback, useSyncExternalStore } from "react";
-import type { Matchup, MatchupCandidate, Rating, UnitProjection } from "../../lib/forecast/types";
+import { PICK_CHANCE } from "../../lib/forecast/model";
+import type { Matchup, MatchupCandidate, Override, Rating, UnitProjection } from "../../lib/forecast/types";
 import { strongFill, unitSwatch } from "./colors";
 
+export type { Override };
 export type Sides = { D: MatchupCandidate; R: MatchupCandidate; I: MatchupCandidate | null };
-export type Override = "D" | "R" | "T";
+
+/** Every pick, in colour order from the Democrat's strongest to the Republican's strongest. */
+export const PICKS: Override[] = ["D", "LikelyD", "LeanD", "T", "LeanR", "LikelyR", "R"];
+
+/** The party a pick favours, or null for a tossup pick. */
+export function pickSide(o: Override): "D" | "R" | null {
+  return o === "T" ? null : o === "D" || o.endsWith("D") ? "D" : "R";
+}
+
+/** A pick's label in candidate terms: "Safe Newsom", "Lean Vance", "Tossup". */
+export function pickLabel(o: Override, s: Sides): string {
+  const side = pickSide(o);
+  if (!side) return "Tossup";
+  const strength = o === "D" || o === "R" ? "Safe" : o.startsWith("Likely") ? "Likely" : "Lean";
+  return `${strength} ${s[side].short}`;
+}
+
+/** True for a pick that locks the unit (Safe); Likely, Lean and Tossup picks set a win chance instead. */
+export function isLockPick(o: Override | undefined): o is "D" | "R" {
+  return o === "D" || o === "R";
+}
+
+/** For a Likely, Lean or Tossup pick: the favoured party's win chance (0.5 for Tossup). */
+export function pickChance(o: Exclude<Override, "D" | "R">): number {
+  const c = PICK_CHANCE[o];
+  return c >= 0.5 ? c : 1 - c;
+}
 
 export function sidesOf(m: Matchup): Sides {
   const D = m.candidates.find((c) => c.party === "D") ?? { name: "Democrat", short: "Democrat", party: "D" as const };
@@ -46,33 +74,43 @@ export function pctText(p: number): string {
   return `${Math.round(p * 100)}%`;
 }
 
-/** Favourite and its win probability, e.g. "Newsom 64%"; for a D or R pick, "Newsom (your pick)". */
+/**
+ * Favourite and its win probability, e.g. "Newsom 64%"; with a pick, the pick's chance:
+ * "Newsom (your pick)" for a Safe pick, "Newsom 68% (your pick)" for Likely/Lean, "50–50 (your pick)" for Tossup.
+ */
 export function winText(u: UnitProjection, s: Sides): string {
-  if (u.override === "D" || u.override === "R") return `${s[u.override].short} (your pick)`;
+  const o = u.override;
+  if (isLockPick(o)) return `${s[o].short} (your pick)`;
+  if (o) return `${pickChanceText(o, s)} (your pick)`;
   return u.pD >= 0.5 ? `${s.D.short} ${pctText(u.pD)}` : `${s.R.short} ${pctText(1 - u.pD)}`;
 }
 
-/** "Your pick: Newsom" / "Your pick: tossup" for an overridden unit, else null. */
-export function pickText(u: UnitProjection, s: Sides): string | null {
-  if (u.override === "D" || u.override === "R") return `Your pick: ${s[u.override].short}`;
-  if (u.override === "T") return "Your pick: tossup";
-  return null;
+/** "Newsom 68%" / "50–50" for a Likely, Lean or Tossup pick. */
+function pickChanceText(o: Exclude<Override, "D" | "R">, s: Sides): string {
+  const side = pickSide(o);
+  return side ? `${s[side].short} ${pctText(pickChance(o))}` : "50–50";
 }
 
-/** The model's margin, labelled as the model's when the user has picked the unit: "model: Vance +3.5". */
+/** "Your pick: Safe Newsom", "Your pick: Lean Vance", "Your pick: Tossup" for a picked unit, else null. */
+export function pickText(u: UnitProjection, s: Sides): string | null {
+  const o = u.override;
+  return o ? `Your pick: ${pickLabel(o, s)}` : null;
+}
+
+/** The label for the model's margin beside a pick, used by the table, tooltip, picker and aria-labels. */
+export const MODEL_LABEL = "Model";
+/** Label of the choice that clears a pick (table select and map picker). */
+export const USE_MODEL_LABEL = "Use model";
+
+/** The model's margin, labelled as the model's when the user has picked the unit: "Model: Vance +3.5". */
 export function unitMarginText(u: UnitProjection, s: Sides): string {
   const m = marginText(u.margin, s);
-  return u.override ? `model: ${m}` : m;
+  return u.override ? `${MODEL_LABEL}: ${m}` : m;
 }
 
 export function sourceText(u: UnitProjection): string {
   if (u.statePolls > 0 && u.source === "state polls + national") return `${u.statePolls} state poll${u.statePolls === 1 ? "" : "s"} + national`;
   return u.source;
-}
-
-/** Click order: model -> D -> R -> tossup -> model. */
-export function nextOverride(o: Override | undefined): Override | undefined {
-  return o === undefined ? "D" : o === "D" ? "R" : o === "R" ? "T" : undefined;
 }
 
 /** One-line description used for aria-labels. */
@@ -81,12 +119,12 @@ export function unitFacts(u: UnitProjection, s: Sides): string {
   const bits = [
     `${u.name}, ${u.ev} electoral vote${u.ev === 1 ? "" : "s"}`,
     pick,
-    `${u.override ? "model's projected margin" : "projected margin"} ${marginText(u.margin, s)}`,
-    u.override === "D" || u.override === "R" ? null : `win probability ${winText(u, s)}`,
+    u.override ? unitMarginText(u, s) : `projected margin ${marginText(u.margin, s)}`,
+    isLockPick(u.override) ? null : `win probability ${winText(u, s)}`,
     pick ? null : `rating ${u.rating}`,
     `source ${sourceText(u)}`,
   ].filter(Boolean);
-  return `${bits.join("; ")}. Press Enter to change.`;
+  return `${bits.join("; ")}. Press Enter to choose a colour.`;
 }
 
 function utc(iso: string): Date {

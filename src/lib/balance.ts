@@ -80,13 +80,30 @@ export function senatePrior(abbr: string, special: boolean): Party | null {
   return senatePriorFor(abbr, LIVE_YEAR, special);
 }
 
+/**
+ * Governors elected in 1974 in the 31 states that did not elect one in 1976. The dataset starts in 1976, so without
+ * these the 1976 balance could not count them, and 1978 races in those states would have no prior party.
+ * (Maine's James Longley was an independent; Minnesota's Wendell Anderson was DFL, counted as D.)
+ */
+const GOVERNORS_ELECTED_1974: Record<string, Party> = {
+  AL: "D", AK: "R", AZ: "D", CA: "D", CO: "D", CT: "D", FL: "D", GA: "D", HI: "D", ID: "D", IA: "R",
+  KS: "R", ME: "I", MD: "D", MA: "D", MI: "R", MN: "D", NE: "D", NV: "D", NM: "D", NY: "D", OH: "R",
+  OK: "D", OR: "D", PA: "D", SC: "R", SD: "D", TN: "D", TX: "D", WI: "D", WY: "D",
+};
+
+/** Winner of the `y` governor race in a state, from the dataset (or the 1974 table before it starts). */
+function governorElected(abbr: string, y: number): Party | null {
+  const w = (stateCycle(abbr, y) as StateCycle | undefined)?.governor?.winner;
+  if (w) return w;
+  return y === 1974 ? (GOVERNORS_ELECTED_1974[abbr] ?? null) : null;
+}
+
 export function governorPrior(abbr: string, year: number): Party | null {
   for (let y = year - 2; y >= year - 4; y -= 2) {
-    const g = stateCycle(abbr, y)?.governor;
-    if (g?.winner) return g.winner;
+    const w = governorElected(abbr, y);
+    if (w) return w;
   }
-  if (year === LIVE_YEAR) return ODD_YEAR_GOVERNORS[abbr]?.party ?? null;
-  return null;
+  return oddYearGovernor(abbr, year)?.party ?? null;
 }
 
 export function housePrior(abbr: string, district: string, year: number): Party | null {
@@ -232,16 +249,107 @@ function houseChamber(year: number): Chamber | null {
 
 /**
  * Governors elected in odd years (KY, LA, MS in the year before a presidential election; NJ, VA the year after).
- * The dataset follows even-year federal cycles and never includes them, so the 2026 view uses this table of the
- * governors in office. Update it after each odd-year election (next: NJ and VA in 2029, KY, LA and MS in 2027).
+ * The dataset follows even-year federal cycles and never includes them, so every view uses this table of the
+ * odd-year winners: an even year's governor is the winner of the latest odd-year election before it.
+ * Update it after each odd-year election (next: KY, LA and MS in 2027, NJ and VA in 2029).
+ * Party is the winner's party when elected (Buddy Roemer, LA, switched from D to R in March 1991, after the 1990 cycle).
  */
-export const ODD_YEAR_GOVERNORS: Record<string, { party: Party; name: string; elected: number }> = {
-  KY: { party: "D", name: "Andy Beshear", elected: 2023 },
-  LA: { party: "R", name: "Jeff Landry", elected: 2023 },
-  MS: { party: "R", name: "Tate Reeves", elected: 2023 },
-  NJ: { party: "D", name: "Mikie Sherrill", elected: 2025 },
-  VA: { party: "D", name: "Abigail Spanberger", elected: 2025 },
+export const ODD_YEAR_GOVERNOR_HISTORY: Record<string, { elected: number; party: Party; name: string }[]> = {
+  KY: [
+    { elected: 1971, party: "D", name: "Wendell Ford" },
+    { elected: 1975, party: "D", name: "Julian Carroll" },
+    { elected: 1979, party: "D", name: "John Y. Brown Jr." },
+    { elected: 1983, party: "D", name: "Martha Layne Collins" },
+    { elected: 1987, party: "D", name: "Wallace Wilkinson" },
+    { elected: 1991, party: "D", name: "Brereton Jones" },
+    { elected: 1995, party: "D", name: "Paul Patton" },
+    { elected: 1999, party: "D", name: "Paul Patton" },
+    { elected: 2003, party: "R", name: "Ernie Fletcher" },
+    { elected: 2007, party: "D", name: "Steve Beshear" },
+    { elected: 2011, party: "D", name: "Steve Beshear" },
+    { elected: 2015, party: "R", name: "Matt Bevin" },
+    { elected: 2019, party: "D", name: "Andy Beshear" },
+    { elected: 2023, party: "D", name: "Andy Beshear" },
+  ],
+  LA: [
+    { elected: 1971, party: "D", name: "Edwin Edwards" },
+    { elected: 1975, party: "D", name: "Edwin Edwards" },
+    { elected: 1979, party: "R", name: "Dave Treen" },
+    { elected: 1983, party: "D", name: "Edwin Edwards" },
+    { elected: 1987, party: "D", name: "Buddy Roemer" },
+    { elected: 1991, party: "D", name: "Edwin Edwards" },
+    { elected: 1995, party: "R", name: "Mike Foster" },
+    { elected: 1999, party: "R", name: "Mike Foster" },
+    { elected: 2003, party: "D", name: "Kathleen Blanco" },
+    { elected: 2007, party: "R", name: "Bobby Jindal" },
+    { elected: 2011, party: "R", name: "Bobby Jindal" },
+    { elected: 2015, party: "D", name: "John Bel Edwards" },
+    { elected: 2019, party: "D", name: "John Bel Edwards" },
+    { elected: 2023, party: "R", name: "Jeff Landry" },
+  ],
+  MS: [
+    { elected: 1971, party: "D", name: "Bill Waller" },
+    { elected: 1975, party: "D", name: "Cliff Finch" },
+    { elected: 1979, party: "D", name: "William Winter" },
+    { elected: 1983, party: "D", name: "Bill Allain" },
+    { elected: 1987, party: "D", name: "Ray Mabus" },
+    { elected: 1991, party: "R", name: "Kirk Fordice" },
+    { elected: 1995, party: "R", name: "Kirk Fordice" },
+    { elected: 1999, party: "D", name: "Ronnie Musgrove" },
+    { elected: 2003, party: "R", name: "Haley Barbour" },
+    { elected: 2007, party: "R", name: "Haley Barbour" },
+    { elected: 2011, party: "R", name: "Phil Bryant" },
+    { elected: 2015, party: "R", name: "Phil Bryant" },
+    { elected: 2019, party: "R", name: "Tate Reeves" },
+    { elected: 2023, party: "R", name: "Tate Reeves" },
+  ],
+  NJ: [
+    { elected: 1973, party: "D", name: "Brendan Byrne" },
+    { elected: 1977, party: "D", name: "Brendan Byrne" },
+    { elected: 1981, party: "R", name: "Tom Kean" },
+    { elected: 1985, party: "R", name: "Tom Kean" },
+    { elected: 1989, party: "D", name: "Jim Florio" },
+    { elected: 1993, party: "R", name: "Christine Todd Whitman" },
+    { elected: 1997, party: "R", name: "Christine Todd Whitman" },
+    { elected: 2001, party: "D", name: "Jim McGreevey" },
+    { elected: 2005, party: "D", name: "Jon Corzine" },
+    { elected: 2009, party: "R", name: "Chris Christie" },
+    { elected: 2013, party: "R", name: "Chris Christie" },
+    { elected: 2017, party: "D", name: "Phil Murphy" },
+    { elected: 2021, party: "D", name: "Phil Murphy" },
+    { elected: 2025, party: "D", name: "Mikie Sherrill" },
+  ],
+  VA: [
+    { elected: 1973, party: "R", name: "Mills Godwin" },
+    { elected: 1977, party: "R", name: "John Dalton" },
+    { elected: 1981, party: "D", name: "Chuck Robb" },
+    { elected: 1985, party: "D", name: "Gerald Baliles" },
+    { elected: 1989, party: "D", name: "Douglas Wilder" },
+    { elected: 1993, party: "R", name: "George Allen" },
+    { elected: 1997, party: "R", name: "Jim Gilmore" },
+    { elected: 2001, party: "D", name: "Mark Warner" },
+    { elected: 2005, party: "D", name: "Tim Kaine" },
+    { elected: 2009, party: "R", name: "Bob McDonnell" },
+    { elected: 2013, party: "D", name: "Terry McAuliffe" },
+    { elected: 2017, party: "D", name: "Ralph Northam" },
+    { elected: 2021, party: "R", name: "Glenn Youngkin" },
+    { elected: 2025, party: "D", name: "Abigail Spanberger" },
+  ],
 };
+
+/** The odd-year state's governor after the `year` (even) elections: the latest odd-year winner before it. */
+export function oddYearGovernor(abbr: string, year: number): { elected: number; party: Party; name: string } | null {
+  const list = ODD_YEAR_GOVERNOR_HISTORY[abbr];
+  if (!list) return null;
+  let best: { elected: number; party: Party; name: string } | null = null;
+  for (const g of list) if (g.elected < year && (!best || g.elected > best.elected)) best = g;
+  return best;
+}
+
+/** Governors in office now in the odd-year states (the 2026 view). */
+export const ODD_YEAR_GOVERNORS: Record<string, { party: Party; name: string; elected: number }> = Object.fromEntries(
+  Object.keys(ODD_YEAR_GOVERNOR_HISTORY).map((abbr) => [abbr, oddYearGovernor(abbr, LIVE_YEAR)!]),
+);
 
 function governorsChamber(year: number): Chamber | null {
   const file = year === LIVE_YEAR ? liveFile() : null;
@@ -254,14 +362,11 @@ function governorsChamber(year: number): Chamber | null {
   let known = 0;
   for (const st of stateList) {
     if (st.abbr === "DC") continue;
-    const odd = ODD_YEAR_GOVERNORS[st.abbr];
-    if (odd) {
-      if (year === LIVE_YEAR) {
-        const b = bucket(odd.party);
-        if (b) {
-          holdover[b] += 1;
-          known += 1;
-        }
+    if (ODD_YEAR_GOVERNOR_HISTORY[st.abbr]) {
+      const b = bucket(oddYearGovernor(st.abbr, year)?.party);
+      if (b) {
+        holdover[b] += 1;
+        known += 1;
       } else untracked += 1;
       continue;
     }
@@ -288,11 +393,8 @@ function governorsChamber(year: number): Chamber | null {
     // Not up: most recent winner within the last four years.
     let held: Party | null = null;
     for (let y = year - 2; y >= year - 4; y -= 2) {
-      const g = (stateCycle(st.abbr, y) as StateCycle | undefined)?.governor;
-      if (g?.winner) {
-        held = g.winner;
-        break;
-      }
+      held = governorElected(st.abbr, y);
+      if (held) break;
     }
     const b = bucket(held);
     if (b) {
@@ -317,7 +419,7 @@ function governorsChamber(year: number): Chamber | null {
     note:
       year === LIVE_YEAR
         ? "2026 races as projected or leading; other governors from their last election (KY, LA, MS, NJ and VA from a table of odd-year winners)."
-        : "Governors in office after the election, from election winners. KY, LA, MS, NJ and VA elect governors in odd years and are not tracked.",
+        : "Governors in office after the election, from election winners. KY, LA, MS, NJ and VA elect governors in odd years; theirs come from a table of odd-year winners.",
   };
   checkTotal(c);
   return c;

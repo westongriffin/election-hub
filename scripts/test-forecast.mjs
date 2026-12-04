@@ -255,7 +255,8 @@ if (baselines) {
         assert.ok(u.pD >= 0 && u.pD <= 1);
         if (!u.override) assert.equal(u.rating, M.ratingFor(u.pD));
         const unc = M.uncertainty(f.daysToElection);
-        const sd = Math.sqrt(unc.national ** 2 + unc.region ** 2 + unc.state ** 2 + (UNIT_BY_CODE[u.code].district ? unc.district ** 2 : 0));
+        const extra = f.nationalBlend?.extraSd ?? 0;
+        const sd = Math.sqrt(unc.national ** 2 + extra ** 2 + unc.region ** 2 + unc.state ** 2 + (UNIT_BY_CODE[u.code].district ? unc.district ** 2 : 0));
         near(u.sd, sd, 1e-12, `${u.code} sd`);
       }
       assert.equal(f.ev.D + f.ev.R + f.ev.T, 538);
@@ -607,6 +608,516 @@ test("nominationAverage: weighted, sorted, skips non-candidates", () => {
   const ranked = M.nominationAverage(more, ASOF);
   assert.deepEqual(ranked.map((x) => x.name), ["Gavin Newsom", "Kamala Harris", "Michelle Obama", "Pete Buttigieg"]);
 });
+
+// ---------------------------------------------------------------------------
+// Picks: any rating colour per unit
+// ---------------------------------------------------------------------------
+const PICKS = ["D", "LikelyD", "LeanD", "T", "LeanR", "LikelyR", "R"];
+const PICK_RATING = { D: "Safe D", LikelyD: "Likely D", LeanD: "Lean D", T: "Tossup", LeanR: "Lean R", LikelyR: "Likely R", R: "Safe R" };
+const PICK_P = { D: 1, LikelyD: 0.85, LeanD: 0.68, T: 0.5, LeanR: 0.32, LikelyR: 0.15, R: 0 };
+const PICK_SIDE = { D: "D", LikelyD: "D", LeanD: "D", T: "T", LeanR: "R", LikelyR: "R", R: "R" };
+
+test("PICK_CHANCE, PICK_RATING and OVERRIDES exports", () => {
+  assert.deepEqual(M.OVERRIDES, PICKS);
+  assert.deepEqual(M.PICK_CHANCE, PICK_P);
+  assert.deepEqual(M.PICK_RATING, PICK_RATING);
+  for (const p of PICKS) assert.ok(M.isOverride(p), p);
+  for (const x of ["d", "Safe D", "", null, undefined, "constructor", 1]) assert.equal(M.isOverride(x), false, String(x));
+  assert.equal(M.ESTIMATE_SD, 1.5);
+});
+
+test("normalInv: known quantiles and inverse of the CDF", () => {
+  near(M.normalInv(0.5), 0, 1e-12);
+  near(M.normalInv(0.975), 1.959963984540054, 1e-8);
+  near(M.normalInv(0.85), 1.0364333894937898, 1e-8);
+  near(M.normalInv(0.68), 0.4676987991145082, 1e-8);
+  near(M.normalInv(0.01), -2.3263478740408408, 1e-8);
+  near(M.normalInv(0.32), -M.normalInv(0.68), 1e-9);
+  assert.equal(M.normalInv(0), -Infinity);
+  assert.equal(M.normalInv(1), Infinity);
+});
+
+if (baselines) {
+  test("each of the 7 picks: pD, rating, pickMargin, margin kept, EV tally and evByRating", () => {
+    const base = run(EMPTY, scen({ base: "2024" }));
+    for (const code of ["PA", "CA", "NE-2"]) {
+      const b = base.units.find((u) => u.code === code);
+      const baseSide = b.margin > 0 ? "D" : "R";
+      for (const pick of PICKS) {
+        const f = run(EMPTY, scen({ base: "2024", overrides: { [code]: pick } }));
+        const u = f.units.find((x) => x.code === code);
+        assert.equal(u.override, pick, `${code} ${pick}`);
+        assert.equal(u.pD, PICK_P[pick], `${code} ${pick} pD`);
+        assert.equal(u.rating, PICK_RATING[pick], `${code} ${pick} rating`);
+        assert.equal(u.margin, b.margin, `${code} ${pick}: margin stays the model's`);
+        assert.equal(u.sd, b.sd);
+        if (pick === "D" || pick === "R") assert.equal(u.pickMargin, undefined, `${code} ${pick}: Safe picks have no pickMargin`);
+        else if (pick === "T") assert.equal(u.pickMargin, 0);
+        else near(u.pickMargin, u.sd * M.normalInv(PICK_P[pick]), 1e-12, `${code} ${pick} pickMargin`);
+        if (u.pickMargin !== undefined && pick !== "T") assert.equal(Math.sign(u.pickMargin), PICK_SIDE[pick] === "D" ? 1 : -1);
+        // EV tally: the unit's votes move from its base side to the pick's side.
+        const want = { ...base.ev };
+        want[baseSide] -= u.ev;
+        want[PICK_SIDE[pick]] += u.ev;
+        assert.deepEqual(f.ev, want, `${code} ${pick} ev`);
+        // evByRating: the unit's votes move to the picked rating.
+        const wantR = { ...base.evByRating };
+        wantR[b.rating] -= u.ev;
+        wantR[PICK_RATING[pick]] += u.ev;
+        assert.deepEqual(f.evByRating, wantR, `${code} ${pick} evByRating`);
+        assert.equal(Object.values(f.evByRating).reduce((x, y) => x + y, 0), 538);
+        // Other units untouched.
+        for (const x of f.units) if (x.code !== code) assert.deepEqual(x, base.units.find((y) => y.code === x.code));
+      }
+    }
+  });
+
+  test("a pick's simulated chance matches PICK_CHANCE (10k sims, everything else Safe R)", () => {
+    const n = 10_000;
+    for (const [code, pick] of [["PA", "LeanD"], ["PA", "T"], ["PA", "LikelyR"], ["TX", "LikelyD"], ["NE-2", "LeanR"], ["CA", "LeanR"]]) {
+      const ov = Object.fromEntries(UNITS.map((u) => [u.code, "R"]));
+      ov[code] = pick;
+      for (const base of ["polls", "2024"]) {
+        const f = M.forecast(pollsFile ?? EMPTY, baselines, scen({ base, overrides: ov, matchupKey: M.defaultScenario(pollsFile ?? EMPTY, ASOF).matchupKey }), ASOF, { sims: n, seed: 99 });
+        const ev = UNIT_BY_CODE[code].ev;
+        const p = f.sims.histogram[ev];
+        near(f.sims.histogram[0] + p, 1, 1e-12, "only 0 or the unit's votes");
+        const se = Math.sqrt((PICK_P[pick] * (1 - PICK_P[pick])) / n);
+        near(p, PICK_P[pick], 4 * se, `${code} ${pick} (${base}) simulated chance`);
+      }
+    }
+  });
+
+  test("picks keep national errors correlated: two LeanD picks win together more often than independently", () => {
+    const ov = Object.fromEntries(UNITS.map((u) => [u.code, "R"]));
+    ov.PA = "LeanD";
+    ov.MI = "LeanD";
+    const f = run(EMPTY, scen({ base: "2024", overrides: ov }), { sims: 10_000 });
+    const both = f.sims.histogram[19 + 15];
+    assert.ok(both > 0.68 * 0.68 + 0.05, `P(both) ${both}`);
+  });
+
+  test("Safe picks stay fixed in the simulation; picks keep determinism with the seed", () => {
+    const ov = { ...Object.fromEntries(UNITS.map((u) => [u.code, "D"])), PA: "LeanR" };
+    const f = run(EMPTY, scen({ overrides: ov }));
+    assert.equal(f.sims.histogram[538] + f.sims.histogram[538 - 19], 1);
+    const s = scen({ overrides: { PA: "LeanD", GA: "LikelyR", AZ: "T", MI: "D" } });
+    assert.deepEqual(run(pollsFile ?? EMPTY, s).sims, run(pollsFile ?? EMPTY, s).sims);
+  });
+
+  test("tipping point orders picks by strength: Safe, then Likely/Lean at their pickMargin, Tossup at 0", () => {
+    const byEv = [...UNITS].sort((a, b) => b.ev - a.ev);
+    const cross = {};
+    let d = 0;
+    for (const u of byEv) {
+      if (u.code === "NM") continue;
+      if (d + u.ev <= 265) { cross[u.code] = "D"; d += u.ev; } else cross[u.code] = "R";
+    }
+    // NM (5) decides: a Lean or Likely pick crosses 270 for its side and is the tipping point.
+    for (const [pick, ev, side] of [["LeanD", { D: 270, R: 268, T: 0 }, "D"], ["LikelyD", { D: 270, R: 268, T: 0 }, "D"], ["LeanR", { D: 265, R: 273, T: 0 }, "R"], ["LikelyR", { D: 265, R: 273, T: 0 }, "R"]]) {
+      const f = run(EMPTY, scen({ overrides: { ...cross, NM: pick } }));
+      assert.deepEqual(f.ev, ev, pick);
+      assert.equal(f.tippingPoint, "NM", `${pick} (${side})`);
+    }
+    assert.equal(run(EMPTY, scen({ overrides: { ...cross, NM: "T" } })).tippingPoint, null, "a Tossup pick crossing 270");
+    // Order among non-Safe picks: with D at 250 Safe, a LikelyD unit ranks before a LeanD unit.
+    const safe = {};
+    let s = 0;
+    const rest = [];
+    for (const u of byEv) {
+      if (u.code === "OH" || u.code === "GA") continue; // 17 and 16
+      if (s + u.ev <= 250) { safe[u.code] = "D"; s += u.ev; } else { safe[u.code] = "R"; rest.push(u.code); }
+    }
+    const need = 270 - s; // OH LikelyD (17) then GA LeanD (16)
+    assert.ok(need > 0 && need <= 17 + 16, `need ${need}`);
+    const g = run(EMPTY, scen({ overrides: { ...safe, OH: "LikelyD", GA: "LeanD" } }));
+    assert.equal(g.ev.D, s + 33);
+    assert.equal(g.tippingPoint, need <= 17 ? "OH" : "GA");
+    const h = run(EMPTY, scen({ overrides: { ...safe, OH: "LeanD", GA: "LikelyD" } }));
+    assert.equal(h.tippingPoint, need <= 16 ? "GA" : "OH");
+  });
+
+  test("tipping point checker with mixed picks on real scenarios", () => {
+    for (const s of [scen({ base: "2024", overrides: { PA: "LeanD", MI: "LikelyD", WI: "T", GA: "LeanR", AZ: "LikelyR" } }), scen({ overrides: { NC: "LeanD", PA: "LikelyD", TX: "LeanR" } })]) {
+      const f = run(pollsFile ?? EMPTY, s);
+      if (f.ev.D === f.ev.R || Math.max(f.ev.D, f.ev.R) < 270) { assert.equal(f.tippingPoint, null); continue; }
+      const sign = f.ev.D > f.ev.R ? 1 : -1;
+      const key = (u) => (u.override === "D" ? sign * Infinity : u.override === "R" ? -sign * Infinity : sign * (u.pickMargin ?? u.margin));
+      const order = f.units.map((u, i) => ({ u, i, k: key(u) })).sort((a, b) => b.k - a.k || a.i - b.i).map((x) => x.u);
+      let cum = 0, want = null;
+      for (const u of order) { cum += u.ev; if (cum >= 270) { want = u.override === "T" ? null : u.code; break; } }
+      assert.equal(f.tippingPoint, want);
+    }
+  });
+}
+
+test("URL: all 7 picks round-trip in unit order; old links and any case still decode", () => {
+  const ov = { PA: "LeanD", GA: "R", "ME-2": "T", "NE-2": "LikelyR", AZ: "LikelyD", MI: "D", WI: "LeanR" };
+  const s = scen({ overrides: ov });
+  const q = M.encodeScenario(s, EMPTY, ASOF);
+  assert.equal(q, "o=AZ:LikelyD,GA:R,MI:D,PA:LeanD,WI:LeanR,ME-2:T,NE-2:LikelyR");
+  assert.deepEqual(M.decodeScenario(q, EMPTY, ASOF), s);
+  // Old links (D/R/T, any case) still work.
+  assert.deepEqual(M.decodeScenario("o=PA:D,ga:t", EMPTY, ASOF).overrides, { PA: "D", GA: "T" });
+  assert.deepEqual(M.decodeScenario("o=pa:r,GA:T,me-2:d", EMPTY, ASOF).overrides, { PA: "R", GA: "T", "ME-2": "D" });
+  // New values in any case; unknown values and units are ignored.
+  assert.deepEqual(M.decodeScenario("o=pa:leand,GA:LIKELYR,mi:LikelyD,wi:Leanr,AZ:Tossup,NV:constructor,XX:LeanD,TX:", EMPTY, ASOF).overrides, { PA: "LeanD", GA: "LikelyR", MI: "LikelyD", WI: "LeanR" });
+  assert.equal(M.encodeScenario(scen({ overrides: { PA: "Bogus", GA: "LeanR" } }), EMPTY, ASOF), "o=GA:LeanR");
+  // Round trip through decode of a mixed-case link gives the canonical strings.
+  assert.equal(M.encodeScenario(M.decodeScenario("o=pa:LEAND,ga:likelyr", EMPTY, ASOF), EMPTY, ASOF), "o=GA:LikelyR,PA:LeanD");
+});
+
+// ---------------------------------------------------------------------------
+// Opponents: candidates per party, pairing keys, estimated matchups
+// ---------------------------------------------------------------------------
+// Synthetic file: R1..R3 and D1..D3 polled in a 6-cycle, R4 vs D4 polled alone (a separate component),
+// a three-way R1|D1|I1 and a three-way-only Democrat D5.
+const C = (short, party) => ({ name: `Cand ${short}`, short, party });
+const hpoll = (r, d, margin, o = {}) => {
+  const end = daysAgo(o.age ?? 0);
+  return {
+    id: `h${++seq}`, pollster: o.pollster ?? `HP ${seq}`, url: null, start: end, end, sample: o.sample ?? 1000, population: "LV",
+    results: [{ name: r.name, party: "R", pct: 50 - margin / 2 }, { name: d.name, party: "D", pct: 50 + margin / 2 }, ...(o.i ? [{ name: o.i.name, party: "I", pct: 5 }] : [])],
+    undecided: null,
+  };
+};
+const hm = (r, d, margins, o = {}) => ({
+  key: o.i ? `${r.short}|${d.short}|${o.i.short}` : `${r.short}|${d.short}`,
+  label: `${r.name} vs. ${d.name}`,
+  candidates: [r, d, ...(o.i ? [o.i] : [])],
+  national: margins.map((m, k) => hpoll(r, d, m, { ...o, pollster: o.pollster ? `${o.pollster} ${k}` : undefined })),
+  states: {},
+});
+const TRUTH = { mu: 1, a: { D1: 3, D2: -2, D3: 0.5, D4: 1 }, b: { R1: 1, R2: -1.5, R3: 2, R4: 0 } };
+const CYCLE = [["R1", "D1"], ["R1", "D2"], ["R2", "D2"], ["R2", "D3"], ["R3", "D3"], ["R3", "D1"]];
+const truthMargin = (r, d) => TRUTH.mu + TRUTH.a[d] - TRUTH.b[r];
+const synth = (pollsPer = 3, sample = 1000) => {
+  const R = Object.fromEntries(["R1", "R2", "R3", "R4"].map((s) => [s, C(s, "R")]));
+  const D = Object.fromEntries(["D1", "D2", "D3", "D4", "D5"].map((s) => [s, C(s, "D")]));
+  const I1 = C("I1", "I");
+  const matchups = [
+    ...CYCLE.map(([r, d], k) => hm(R[r], D[d], Array.from({ length: pollsPer + (k % 2) }, () => truthMargin(r, d)), { sample })),
+    hm(R.R4, D.D4, [truthMargin("R4", "D4")]),
+    hm(R.R1, D.D1, [4], { i: I1 }),
+    hm(R.R2, D.D5, [2], { i: I1 }),
+  ];
+  return { ...EMPTY, matchups };
+};
+
+/** Independent ridge solver (coordinate descent to convergence) for the estimate fit. */
+function ridgeByIteration(file, lambda = 0.5) {
+  const rows = [];
+  for (const m of file.matchups) {
+    if (m.candidates.length !== 2) continue;
+    const avg = M.average(m.national, m, ASOF);
+    if (avg.margin == null || !(avg.weightSum > 0)) continue;
+    rows.push({ r: m.candidates.find((c) => c.party === "R").short, d: m.candidates.find((c) => c.party === "D").short, y: avg.margin, w: avg.weightSum });
+  }
+  let mu = 0;
+  const a = {}, b = {};
+  for (const x of rows) { a[x.d] = 0; b[x.r] = 0; }
+  for (let it = 0; it < 200_000; it++) {
+    let delta = 0;
+    const set = (obj, k, v) => { delta = Math.max(delta, Math.abs(obj[k] - v)); obj[k] = v; };
+    let num = 0, den = 0;
+    for (const x of rows) { num += x.w * (x.y - a[x.d] + b[x.r]); den += x.w; }
+    const muNew = num / den;
+    delta = Math.max(delta, Math.abs(mu - muNew));
+    mu = muNew;
+    for (const d of Object.keys(a)) {
+      let n2 = 0, d2 = lambda;
+      for (const x of rows) if (x.d === d) { n2 += x.w * (x.y - mu + b[x.r]); d2 += x.w; }
+      set(a, d, n2 / d2);
+    }
+    for (const r of Object.keys(b)) {
+      let n2 = 0, d2 = lambda;
+      for (const x of rows) if (x.r === r) { n2 += x.w * (mu + a[x.d] - x.y); d2 += x.w; }
+      set(b, r, n2 / d2);
+    }
+    if (delta < 1e-14) break;
+  }
+  return { mu, a, b };
+}
+
+test("pairingKey: R, D, I short names joined by |", () => {
+  assert.equal(M.pairingKey("Vance", "Newsom"), "Vance|Newsom");
+  assert.equal(M.pairingKey("Vance", "Newsom", "Rodgers"), "Vance|Newsom|Rodgers");
+  assert.equal(M.pairingKey("Trump Jr.", "Ocasio-Cortez", null), "Trump Jr.|Ocasio-Cortez");
+  assert.equal(M.pairingKey("Vance", "Newsom", ""), "Vance|Newsom");
+});
+
+test("candidatesByParty: R/D from two- and three-way matchups, I only from three-way, ordered by national polls", () => {
+  const file = synth(3);
+  const c = M.candidatesByParty(file, ASOF);
+  // Poll counts: cycle matchups have 3 or 4 polls (k odd gets 4).
+  const count = (short) => file.matchups.filter((m) => m.candidates.some((x) => x.short === short)).reduce((s, m) => s + m.national.length, 0);
+  for (const party of ["R", "D", "I"]) {
+    for (const x of c[party]) assert.equal(x.polls, count(x.short), `${party} ${x.short}`);
+    for (let k = 1; k < c[party].length; k++) assert.ok(c[party][k - 1].polls >= c[party][k].polls, `${party} order`);
+  }
+  assert.deepEqual(new Set(c.R.map((x) => x.short)), new Set(["R1", "R2", "R3", "R4"]));
+  assert.deepEqual(new Set(c.D.map((x) => x.short)), new Set(["D1", "D2", "D3", "D4", "D5"]));
+  assert.deepEqual(c.I.map((x) => x.short), ["I1"]);
+  assert.equal(c.R[0].short, "R1"); // 3 + 4 + 1 polls
+  assert.equal(c.R[c.R.length - 1].short, "R4");
+  assert.deepEqual(Object.keys(c.R[0]).sort(), ["name", "party", "polls", "short"]);
+  assert.equal(c.R[0].name, "Cand R1");
+  // Ties by name; old polls (past 730 days) do not count toward the order.
+  const tie = { ...EMPTY, matchups: [hm(C("Zed", "R"), C("Bo", "D"), [1, 1]), hm(C("Al", "R"), C("Bo", "D"), [1, 1])] };
+  assert.deepEqual(M.candidatesByParty(tie, ASOF).R.map((x) => x.short), ["Al", "Zed"]);
+  const old = { ...EMPTY, matchups: [hm(C("Old", "R"), C("Bo", "D"), [1, 1, 1], { age: 800 }), hm(C("New", "R"), C("Bo", "D"), [1])] };
+  assert.deepEqual(M.candidatesByParty(old, ASOF).R.map((x) => [x.short, x.polls]), [["New", 1], ["Old", 0]]);
+  assert.deepEqual(M.candidatesByParty(EMPTY, ASOF), { R: [], D: [], I: [] });
+  if (pollsFile) {
+    const real = M.candidatesByParty(pollsFile, ASOF);
+    for (const party of ["R", "D", "I"]) for (let k = 1; k < real[party].length; k++) assert.ok(real[party][k - 1].polls >= real[party][k].polls);
+    const shorts = new Set(pollsFile.matchups.flatMap((m) => m.candidates.map((x) => x.short)));
+    for (const party of ["R", "D", "I"]) for (const x of real[party]) assert.ok(shorts.has(x.short), x.short);
+    const threeWayI = new Set(pollsFile.matchups.filter((m) => m.candidates.length === 3).flatMap((m) => m.candidates.filter((x) => x.party === "I").map((x) => x.short)));
+    assert.deepEqual(new Set(real.I.map((x) => x.short)), threeWayI);
+    console.log(`      R: ${real.R.map((x) => `${x.short} ${x.polls}`).join(", ")}`);
+    console.log(`      D: ${real.D.map((x) => `${x.short} ${x.polls}`).join(", ")}`);
+    console.log(`      I: ${real.I.map((x) => `${x.short} ${x.polls}`).join(", ")}`);
+  }
+});
+
+test("estimateMargin: exact ridge solution of y ~ mu + a_D - b_R, weighted by weightSum", () => {
+  const file = synth(3);
+  const ref = ridgeByIteration(file);
+  for (const r of ["R1", "R2", "R3"]) {
+    for (const d of ["D1", "D2", "D3"]) {
+      const e = M.estimateMargin(file, r, d, ASOF);
+      assert.ok(e, `${r}|${d}`);
+      near(e.margin, ref.mu + ref.a[d] - ref.b[r], 1e-9, `${r}|${d}`);
+    }
+  }
+  // basis: polled two-way keys that include either candidate; polls: their national polls.
+  const e = M.estimateMargin(file, "R1", "D3", ASOF);
+  assert.deepEqual(e.basis, ["R1|D1", "R1|D2", "R2|D3", "R3|D3"]);
+  assert.equal(e.polls, file.matchups.filter((m) => e.basis.includes(m.key)).reduce((s, m) => s + m.national.length, 0));
+});
+
+test("estimateMargin recovers mu + a_D - b_R on additive data", () => {
+  // Constant margins: a = b = 0 is the exact ridge solution, so every pairing gets that margin exactly.
+  const flat = { ...EMPTY, matchups: CYCLE.map(([r, d]) => hm(C(r, "R"), C(d, "D"), [2.5, 2.5])) };
+  for (const [r, d] of [["R1", "D3"], ["R2", "D1"], ["R3", "D2"], ["R1", "D1"]]) near(M.estimateMargin(flat, r, d, ASOF).margin, 2.5, 1e-9, `${r}|${d}`);
+  // Additive margins with heavy weights: the ridge shrinkage vanishes and unpolled pairings get mu + a - b.
+  const heavy = synth(80, 3000);
+  for (const [r, d] of [["R1", "D3"], ["R2", "D1"], ["R3", "D2"], ["R1", "D1"], ["R2", "D2"]]) {
+    near(M.estimateMargin(heavy, r, d, ASOF).margin, truthMargin(r, d), 0.02, `${r}|${d}`);
+  }
+  // With light weights the ridge shrinks the candidate effects toward 0, but the order is kept.
+  const light = synth(1, 100);
+  const m = (r, d) => M.estimateMargin(light, r, d, ASOF).margin;
+  assert.ok(m("R2", "D1") > m("R1", "D3") && m("R1", "D3") > m("R3", "D2"));
+});
+
+test("estimateMargin is null across disconnected components and for unknown or three-way-only candidates", () => {
+  const file = synth(3);
+  assert.ok(M.estimateMargin(file, "R4", "D4", ASOF), "R4 vs D4 is polled: its own component");
+  for (const [r, d] of [["R4", "D1"], ["R1", "D4"], ["R2", "D5"], ["Nobody", "D1"], ["R1", "Nobody"], ["D1", "R1"]]) {
+    assert.equal(M.estimateMargin(file, r, d, ASOF), null, `${r}|${d}`);
+  }
+  assert.equal(M.estimateMargin(EMPTY, "R1", "D1", ASOF), null);
+  // Polls past the cutoff do not link candidates.
+  const stale = { ...EMPTY, matchups: [hm(C("A", "R"), C("X", "D"), [1]), hm(C("B", "R"), C("X", "D"), [1], { age: 800 }), hm(C("B", "R"), C("Y", "D"), [1])] };
+  assert.equal(M.estimateMargin(stale, "A", "Y", ASOF), null);
+  assert.ok(M.estimateMargin({ ...stale, matchups: stale.matchups.map((m, k) => (k === 1 ? hm(C("B", "R"), C("X", "D"), [1]) : m)) }, "A", "Y", ASOF));
+});
+
+test("resolveMatchup: polled, estimated, three-way and bogus keys", () => {
+  const file = synth(3);
+  // Polled keys return the file's own matchup (two-way and three-way).
+  for (const key of ["R1|D1", "R3|D3", "R1|D1|I1", "R4|D4"]) assert.equal(M.resolveMatchup(file, key, ASOF), file.matchups.find((m) => m.key === key));
+  // An unpolled two-way pairing in one component: a synthetic matchup with an estimate.
+  const est = M.resolveMatchup(file, "R2|D1", ASOF);
+  assert.deepEqual(est, {
+    key: "R2|D1",
+    label: "Cand R2 vs. Cand D1",
+    candidates: [{ name: "Cand R2", short: "R2", party: "R" }, { name: "Cand D1", short: "D1", party: "D" }],
+    national: [],
+    states: {},
+    estimate: M.estimateMargin(file, "R2", "D1", ASOF),
+  });
+  assert.equal(est.key, M.pairingKey("R2", "D1"));
+  // Not resolvable.
+  for (const key of ["", "R4|D1", "R2|D5", "R1|D2|I1", "R2|D1|I1", "Nobody|Else", "D1|R2", "R1", "R1|D1|I1|X"]) {
+    assert.equal(M.resolveMatchup(file, key, ASOF), null, key);
+  }
+  assert.equal(M.resolveMatchup(EMPTY, "R1|D1", ASOF), null);
+});
+
+if (baselines) {
+  test("forecast with an estimated matchup: estimate as the national mean, extra national sd, URL round trip", () => {
+    const file = synth(3);
+    const key = "R2|D1";
+    const e = M.estimateMargin(file, key.split("|")[0], key.split("|")[1], ASOF);
+    const s = { ...M.defaultScenario(file, ASOF), matchupKey: key, nationalShift: 1.5 };
+    const f = M.forecast(file, baselines, s, ASOF, { sims: 2000 });
+    assert.equal(f.matchup.key, key);
+    assert.deepEqual(f.matchup.estimate, e);
+    assert.equal(f.national.margin, null);
+    assert.equal(f.national.polls, 0);
+    near(f.nationalMargin, e.margin + 1.5, 1e-12, "national mean");
+    const unc = M.uncertainty(f.daysToElection);
+    const nat2 = unc.national ** 2 + 1.5 ** 2;
+    for (const u of f.units) {
+      near(u.sd, Math.sqrt(nat2 + unc.region ** 2 + unc.state ** 2 + (UNIT_BY_CODE[u.code].district ? unc.district ** 2 : 0)), 1e-12, `${u.code} sd`);
+      near(u.margin, baselines[2024].units[u.code] + (f.nationalMargin - baselines[2024].national), 1e-9, `${u.code} margin`);
+    }
+    assert.equal(f.nationalBlend.fitShare, 1);
+    assert.equal(f.nationalBlend.extraSd, 1.5);
+    // A polled two-way matchup gets ESTIMATE_SD scaled by its fit share k / (W + k); a three-way matchup and a
+    // past-result base (which does not use polls or the estimate) get none.
+    const polled = M.forecast(file, baselines, { ...s, matchupKey: "R1|D1" }, ASOF, { sims: 500 });
+    const W = M.average(file.matchups[0].national, file.matchups[0], ASOF).weightSum;
+    near(polled.nationalBlend.fitShare, 0.5 / (W + 0.5), 1e-12, "polled fit share");
+    near(polled.units.find((u) => u.code === "PA").sd, Math.sqrt(unc.national ** 2 + (1.5 * 0.5 / (W + 0.5)) ** 2 + unc.region ** 2 + unc.state ** 2), 1e-12, "polled sd");
+    const three = M.forecast(file, baselines, { ...s, matchupKey: "R1|D1|I1" }, ASOF, { sims: 500 });
+    const past = M.forecast(file, baselines, { ...s, base: "2024" }, ASOF, { sims: 500 });
+    assert.equal(three.nationalBlend.fitMargin, null);
+    assert.equal(past.nationalBlend, undefined);
+    for (const g of [three, past]) {
+      const pa = g.units.find((u) => u.code === "PA");
+      near(pa.sd, Math.sqrt(unc.national ** 2 + unc.region ** 2 + unc.state ** 2), 1e-12, "no extra sd");
+    }
+    near(past.nationalMargin, baselines[2024].national + 1.5, 1e-12);
+    // Wider national error spreads the EV distribution (same seed, same mean).
+    const withPicks = { ...s, nationalShift: 0 };
+    const wide = M.forecast(file, baselines, withPicks, ASOF, { sims: 5000, seed: 3 });
+    assert.ok(wide.sims.p90D - wide.sims.p10D > 0);
+    // Picks on an estimated matchup use the wider sd.
+    const pk = M.forecast(file, baselines, { ...s, overrides: { PA: "LeanD" } }, ASOF, { sims: 500 });
+    const pa = pk.units.find((u) => u.code === "PA");
+    near(pa.pickMargin, pa.sd * M.normalInv(0.68), 1e-12);
+    // URL: the estimated key round-trips; an unresolvable key falls back to the default.
+    const q = M.encodeScenario(s, file, ASOF);
+    assert.equal(q, "m=R2%7CD1&s=1.5");
+    assert.deepEqual(M.decodeScenario(q, file, ASOF), s);
+    assert.equal(M.decodeScenario("m=R4%7CD1", file, ASOF).matchupKey, M.defaultScenario(file, ASOF).matchupKey);
+    assert.equal(M.decodeScenario("m=R1%7CD2%7CI1", file, ASOF).matchupKey, M.defaultScenario(file, ASOF).matchupKey);
+    // forecast with an unresolvable key uses the default matchup.
+    assert.equal(M.forecast(file, baselines, { ...s, matchupKey: "R4|D1" }, ASOF, { sims: 100 }).matchup.key, M.defaultMatchup(file, ASOF).key);
+  });
+}
+
+test("estimateMargin reports each candidate's own polls and weight", () => {
+  const file = synth(3);
+  const e = M.estimateMargin(file, "R1", "D3", ASOF);
+  const W = (key) => { const m = file.matchups.find((x) => x.key === key); return M.average(m.national, m, ASOF).weightSum; };
+  const N = (key) => file.matchups.find((x) => x.key === key).national.length;
+  assert.equal(e.rPolls, N("R1|D1") + N("R1|D2"));
+  assert.equal(e.dPolls, N("R2|D3") + N("R3|D3"));
+  near(e.rWeight, W("R1|D1") + W("R1|D2"), 1e-12);
+  near(e.dWeight, W("R2|D3") + W("R3|D3"), 1e-12);
+  assert.equal(e.stale, undefined);
+});
+
+if (baselines) {
+  test("a polled two-way matchup's national mean is shrunk toward the fit: (W * avg + 0.5 * fit) / (W + 0.5)", () => {
+    // R1 and D1 are well polled elsewhere; the R1|D1 pairing rests on one poll far from the fit, nearly stale.
+    const file = synth(3);
+    const R1 = C("R1", "R"), D9 = C("D9", "D");
+    file.matchups.push(hm(R1, D9, [-12], { age: 700 })); // D9: one 700-day-old poll (weight ~0.017)
+    const scen0 = M.defaultScenario(file, ASOF);
+    const thin = M.forecast(file, baselines, { ...scen0, matchupKey: "R1|D9" }, ASOF, { sims: 500 });
+    const avg = M.average(file.matchups.find((m) => m.key === "R1|D9").national, file.matchups.find((m) => m.key === "R1|D9"), ASOF);
+    const fit = M.estimateMargin(file, "R1", "D9", ASOF).margin;
+    assert.ok(avg.weightSum > 0 && avg.weightSum < 0.05, `W ${avg.weightSum}`);
+    near(thin.nationalMargin, (avg.weightSum * avg.margin + 0.5 * fit) / (avg.weightSum + 0.5), 1e-9, "shrunk mean");
+    near(thin.nationalBlend.pollMargin, avg.margin, 1e-12);
+    near(thin.nationalBlend.fitMargin, fit, 1e-12);
+    assert.ok(Math.abs(thin.nationalMargin - fit) < 0.5 && Math.abs(thin.nationalMargin - avg.margin) > 5, "thin polling follows the fit");
+    // Swapping only the Republican moves the race by about the fit's R difference, not by the stale poll.
+    const other = M.forecast(file, baselines, { ...scen0, matchupKey: "R2|D9" }, ASOF, { sims: 500 });
+    assert.ok(other.matchup.estimate, "R2|D9 is estimated");
+    const fitGap = M.estimateMargin(file, "R2", "D9", ASOF).margin - fit;
+    assert.ok(Math.abs(other.nationalMargin - thin.nationalMargin - fitGap) < 0.5, `gap ${other.nationalMargin - thin.nationalMargin} vs fit ${fitGap}`);
+    // A well-polled pairing barely moves.
+    const heavy = synth(80, 3000);
+    const hf = M.forecast(heavy, baselines, { ...scen0, matchupKey: "R1|D2" }, ASOF, { sims: 200 });
+    const hm2 = heavy.matchups.find((m) => m.key === "R1|D2");
+    const ha = M.average(hm2.national, hm2, ASOF);
+    assert.ok(hf.nationalBlend.fitShare < 0.01, `fit share ${hf.nationalBlend.fitShare}`);
+    near(hf.nationalMargin, ha.margin, 0.01, "well-polled mean stays at its average");
+  });
+
+  test("a polled pairing whose national polls are all past the cutoff is estimated (stale) or unavailable", () => {
+    const A = C("A", "R"), B = C("B", "R"), X = C("X", "D"), Y = C("Y", "D"), Z = C("Z", "D"), I = C("I", "I");
+    const file = { ...EMPTY, matchups: [
+      hm(A, X, [2, 3]), hm(B, X, [1, 0]), hm(B, Y, [4]),
+      hm(A, Y, [-9], { age: 800 }),          // stale, but A and Y are still linked through X and B
+      hm(A, Z, [5], { age: 800 }),           // stale, and Z has no other polls
+      hm(A, X, [1], { i: I, age: 800 }),     // stale three-way
+    ] };
+    const s = M.resolveMatchup(file, "A|Y", ASOF);
+    const e = M.estimateMargin(file, "A", "Y", ASOF);
+    assert.ok(s && s.estimate && s.estimate.stale === true, "A|Y estimated");
+    assert.deepEqual(s.estimate, { ...e, stale: true });
+    assert.equal(s.national, file.matchups[3].national, "old polls kept for display");
+    assert.equal(M.resolveMatchup(file, "A|Z", ASOF), null, "A|Z unavailable");
+    assert.equal(M.resolveMatchup(file, "A|X|I", ASOF), null, "stale three-way unavailable");
+    assert.equal(M.decodeScenario("m=A%7CZ", file, ASOF).matchupKey, M.defaultScenario(file, ASOF).matchupKey);
+    assert.equal(M.decodeScenario("m=A%7CY", file, ASOF).matchupKey, "A|Y");
+    const f = M.forecast(file, baselines, { ...M.defaultScenario(file, ASOF), matchupKey: "A|Y" }, ASOF, { sims: 500 });
+    near(f.nationalMargin, e.margin, 1e-12, "stale pairing uses the estimate, not the 2024 result");
+    assert.equal(f.nationalBlend.fitShare, 1);
+    assert.equal(f.nationalBlend.extraSd, 1.5);
+    assert.equal(f.national.polls, 0);
+    // An unavailable key falls back to the default matchup, never to the 2024 baseline for the stale pairing.
+    const g = M.forecast(file, baselines, { ...M.defaultScenario(file, ASOF), matchupKey: "A|Z" }, ASOF, { sims: 100 });
+    assert.equal(g.matchup.key, M.defaultMatchup(file, ASOF).key);
+  });
+}
+
+if (pollsFile) {
+  test("real polls-2028.json: estimated pairings resolve within a linked component, null across components", () => {
+    const cands = M.candidatesByParty(pollsFile, ASOF);
+    // Components of the polled two-way graph, built independently here.
+    const usable = pollsFile.matchups.filter((m) => m.candidates.length === 2 && M.average(m.national, m, ASOF).margin != null);
+    const adj = new Map();
+    const link = (x, y) => { adj.set(x, [...(adj.get(x) ?? []), y]); adj.set(y, [...(adj.get(y) ?? []), x]); };
+    for (const m of usable) link(`R:${m.candidates.find((c) => c.party === "R").short}`, `D:${m.candidates.find((c) => c.party === "D").short}`);
+    const comp = new Map();
+    for (const start of adj.keys()) {
+      if (comp.has(start)) continue;
+      const stack = [start];
+      comp.set(start, start);
+      while (stack.length) for (const y of adj.get(stack.pop())) if (!comp.has(y)) { comp.set(y, start); stack.push(y); }
+    }
+    let estimated = 0, unavailable = 0;
+    for (const r of cands.R) {
+      for (const d of cands.D) {
+        const key = M.pairingKey(r.short, d.short);
+        const m = M.resolveMatchup(pollsFile, key, ASOF);
+        const polled = pollsFile.matchups.find((x) => x.key === key);
+        const linked = comp.has(`R:${r.short}`) && comp.get(`R:${r.short}`) === comp.get(`D:${d.short}`);
+        if (polled && M.average(polled.national, polled, ASOF).margin != null) assert.equal(m, polled, key);
+        else if (polled) assert.ok(m === null || m.estimate?.stale, key);
+        else if (linked) {
+          assert.ok(m && m.estimate && Number.isFinite(m.estimate.margin), key);
+          assert.ok(m.estimate.basis.length > 0 && m.estimate.polls > 0, key);
+          estimated++;
+        } else {
+          assert.equal(m, null, key);
+          unavailable++;
+        }
+      }
+    }
+    // Named examples. Rubio and Whitmer are linked (Rubio|Newsom, Vance|Newsom, Vance|Whitmer), as are DeSantis and
+    // Shapiro (DeSantis|Newsom, Vance|Newsom, Vance|Shapiro). Trump Jr.'s only polled matchup is against Hunter Biden,
+    // a component of its own, so Trump Jr. against anyone else (and Biden against anyone else) is unavailable.
+    for (const key of ["Rubio|Whitmer", "DeSantis|Shapiro", "Trump Jr.|Newsom", "Vance|Biden"]) {
+      const [r, d] = key.split("|");
+      const linked = comp.has(`R:${r}`) && comp.get(`R:${r}`) === comp.get(`D:${d}`);
+      const m = M.resolveMatchup(pollsFile, key, ASOF);
+      assert.equal(!!m, linked, key);
+      console.log(`      ${key}: ${m ? `estimated ${m.estimate.margin.toFixed(2)} from ${m.estimate.basis.length} matchups (${m.estimate.polls} polls)` : "unavailable (different component of the polled-pair graph)"}`);
+    }
+    console.log(`      ${estimated} estimated two-way pairings, ${unavailable} unavailable`);
+    assert.ok(estimated > 0);
+  });
+}
 
 // ---------------------------------------------------------------------------
 // Real polls file

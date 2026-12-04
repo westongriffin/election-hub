@@ -1,9 +1,10 @@
-import { useId, useState, type KeyboardEvent, type ReactNode } from "react";
+import { useCallback, useId, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import shapes from "../../data/state-paths.json";
-import type { UnitProjection } from "../../lib/forecast/types";
+import type { Override, UnitProjection } from "../../lib/forecast/types";
 import { TipRow, Tooltip } from "../Tooltip";
 import { ratingFill, strongFill, unitFill, unitSwatch } from "./colors";
-import { RATINGS, marginText, pickText, sourceText, unitFacts, useMediaQuery, winText, type Sides } from "./shared";
+import { RatingPicker, type PickerAnchor } from "./RatingPicker";
+import { MODEL_LABEL, RATINGS, isLockPick, marginText, pickText, sourceText, unitFacts, useMediaQuery, winText, type Sides } from "./shared";
 
 type Shape = { abbr: string; name: string; d: string; x: number; y: number };
 const states = shapes as Shape[];
@@ -34,12 +35,23 @@ const STEP = 24;
 const DIST_Y0 = 438;
 /** Below this width the callouts and district tiles become HTML buttons under the map (44 x 32 px or more). */
 const NARROW = "(max-width: 600px)";
+/** At or below this width the colour picker is a bottom sheet instead of a popover. */
+const SHEET = "(max-width: 520px)";
 
 type Props = {
   units: Record<string, UnitProjection>;
   sides: Sides;
-  onCycle: (code: string) => void;
+  /** Set a unit's pick (a rating colour), or clear it with undefined. */
+  onSet: (code: string, o: Override | undefined) => void;
 };
+
+type Open = { code: string; anchor: PickerAnchor; n: number } | null;
+
+/** Anchor for an element opened from the keyboard: its centre. */
+function centreOf(el: HTMLElement | SVGElement): PickerAnchor {
+  const r = el.getBoundingClientRect();
+  return { x: r.left + r.width / 2, y: r.top + r.height / 2, el };
+}
 
 type Hover = { code: string; x: number; y: number } | null;
 
@@ -47,7 +59,9 @@ type Handlers = {
   tabIndex: number;
   role: string;
   "aria-label": string;
-  onClick: () => void;
+  "aria-haspopup": "dialog";
+  "aria-expanded": boolean;
+  onClick: (e: MouseEvent<Element>) => void;
   onKeyDown: (e: KeyboardEvent) => void;
   onPointerMove: (e: { clientX: number; clientY: number }) => void;
   onPointerLeave: () => void;
@@ -55,25 +69,53 @@ type Handlers = {
   onBlur: () => void;
 };
 
-export function ForecastMap({ units, sides, onCycle }: Props) {
+export function ForecastMap({ units, sides, onSet }: Props) {
   const [hover, setHover] = useState<Hover>(null);
+  const [open, setOpen] = useState<Open>(null);
   const narrow = useMediaQuery(NARROW);
+  const sheet = useMediaQuery(SHEET);
   const hatchId = `fc-hatch-${useId().replace(/:/g, "")}`;
+
+  const seq = useRef(0);
+  const show = useCallback((code: string, anchor: PickerAnchor) => {
+    setHover(null);
+    setOpen({ code, anchor, n: ++seq.current });
+  }, []);
+  /** A click opens the picker at the pointer; a keyboard "click" (detail 0) at the element's centre. */
+  const openFromClick = useCallback(
+    (code: string, e: MouseEvent<Element>) => {
+      const el = e.currentTarget as HTMLElement | SVGElement;
+      show(code, e.detail === 0 ? centreOf(el) : { x: e.clientX, y: e.clientY, el });
+    },
+    [show],
+  );
+  const close = useCallback(
+    (refocus: boolean) => {
+      setOpen(null);
+      if (open && refocus) open.anchor.el.focus({ preventScroll: true });
+    },
+    [open],
+  );
 
   const handlers = (code: string): Handlers => ({
     tabIndex: 0,
     role: "button",
     "aria-label": units[code] ? unitFacts(units[code], sides) : code,
-    onClick: () => onCycle(code),
+    "aria-haspopup": "dialog",
+    "aria-expanded": open?.code === code,
+    onClick: (e: MouseEvent<Element>) => openFromClick(code, e),
     onKeyDown: (e: KeyboardEvent) => {
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
-        onCycle(code);
+        show(code, centreOf(e.currentTarget as HTMLElement | SVGElement));
       }
     },
-    onPointerMove: (e: { clientX: number; clientY: number }) => setHover({ code, x: e.clientX, y: e.clientY }),
+    onPointerMove: (e: { clientX: number; clientY: number }) => {
+      if (!open) setHover({ code, x: e.clientX, y: e.clientY });
+    },
     onPointerLeave: () => setHover(null),
     onFocus: (e: { currentTarget: Element }) => {
+      if (open) return;
       const r = e.currentTarget.getBoundingClientRect();
       setHover({ code, x: r.left + r.width / 2, y: r.top + r.height / 2 });
     },
@@ -88,10 +130,10 @@ export function ForecastMap({ units, sides, onCycle }: Props) {
         {hu.name} · {hu.ev} EV
       </div>
       {pick ? <TipRow label="Rating" value={pick} /> : <TipRow label="Rating" value={hu.rating} />}
-      <TipRow label={hu.override ? "Model margin" : "Margin"} value={marginText(hu.margin, sides)} />
-      {hu.override === "D" || hu.override === "R" ? null : <TipRow label={hu.override ? "Model chance" : "Chance"} value={winText(hu, sides)} />}
+      <TipRow label={hu.override ? MODEL_LABEL : "Margin"} value={marginText(hu.margin, sides)} />
+      {isLockPick(hu.override) ? null : <TipRow label="Chance" value={winText(hu, sides)} />}
       <TipRow label="Source" value={sourceText(hu)} />
-      <div className="muted small">{narrow ? "Tap to change" : "Click to change"}</div>
+      <div className="muted small">{narrow ? "Tap to choose a colour" : "Click to choose a colour"}</div>
     </>
   ) : null;
 
@@ -99,7 +141,7 @@ export function ForecastMap({ units, sides, onCycle }: Props) {
 
   return (
     <div className="map-wrap fc-map-wrap">
-      <svg className="us-map fc-map" viewBox="0 0 960 600" role="group" aria-label="Editable electoral map. Each state is a button that cycles model, Democrat, Republican, tossup.">
+      <svg className="us-map fc-map" viewBox="0 0 960 600" role="group" aria-label="Editable electoral map. Each state is a button that opens a dialog with a list of rating colours.">
         <defs>
           <pattern id={hatchId} width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(45)">
             <rect width="2.6" height="7" fill="var(--fc-hatch)" />
@@ -110,7 +152,7 @@ export function ForecastMap({ units, sides, onCycle }: Props) {
           if (!u) return null;
           return (
             <g key={s.abbr}>
-              <path d={s.d} fill={unitFill(u)} className={hover?.code === s.abbr ? "picked" : undefined} {...handlers(s.abbr)} />
+              <path d={s.d} fill={unitFill(u)} className={hover?.code === s.abbr || open?.code === s.abbr ? "picked" : undefined} {...handlers(s.abbr)} />
               {u.override ? <path d={s.d} fill={`url(#${hatchId})`} className="fc-hatch-overlay" aria-hidden="true" /> : null}
             </g>
           );
@@ -135,21 +177,21 @@ export function ForecastMap({ units, sides, onCycle }: Props) {
         {narrow ? null : (
           <>
             {CALLOUTS.map((code, i) => (
-              <Tile key={code} label={`${code} ${units[code]?.ev ?? ""}`} y={CALLOUT_Y0 + i * STEP} u={units[code]} hatchId={hatchId} props={handlers(code)} textClass={textClass(units[code])} hover={hover?.code === code} />
+              <Tile key={code} label={`${code} ${units[code]?.ev ?? ""}`} y={CALLOUT_Y0 + i * STEP} u={units[code]} hatchId={hatchId} props={handlers(code)} textClass={textClass(units[code])} hover={hover?.code === code || open?.code === code} />
             ))}
             <text x={BOX_X + BOX_W / 2} y={DIST_Y0 - 8} className="fc-map-note">
               Districts
             </text>
             {DISTRICTS.map((code, i) => (
-              <Tile key={code} label={code} y={DIST_Y0 + i * STEP} u={units[code]} hatchId={hatchId} props={handlers(code)} textClass={textClass(units[code])} hover={hover?.code === code} />
+              <Tile key={code} label={code} y={DIST_Y0 + i * STEP} u={units[code]} hatchId={hatchId} props={handlers(code)} textClass={textClass(units[code])} hover={hover?.code === code || open?.code === code} />
             ))}
           </>
         )}
       </svg>
       {narrow ? (
         <div className="fc-tapgrid">
-          <TapGroup title="Small states" codes={CALLOUTS} label={(c) => `${c} ${units[c]?.ev ?? ""}`} units={units} sides={sides} onCycle={onCycle} />
-          <TapGroup title="Maine and Nebraska districts" codes={DISTRICTS} label={(c) => c} units={units} sides={sides} onCycle={onCycle} />
+          <TapGroup title="Small states" codes={CALLOUTS} label={(c) => `${c} ${units[c]?.ev ?? ""}`} units={units} sides={sides} openCode={open?.code ?? null} onOpen={openFromClick} />
+          <TapGroup title="Maine and Nebraska districts" codes={DISTRICTS} label={(c) => c} units={units} sides={sides} openCode={open?.code ?? null} onOpen={openFromClick} />
         </div>
       ) : null}
       <div className="map-legend fc-legend" aria-hidden="true">
@@ -160,16 +202,31 @@ export function ForecastMap({ units, sides, onCycle }: Props) {
           </span>
         ))}
         <span className="fc-legend-item">
-          <span className="fc-swatch hatch" style={{ background: "var(--D-4)" }} />
-          <span className="fc-swatch hatch" style={{ background: "var(--R-4)" }} />
+          <span className="fc-swatch hatch" style={{ background: "var(--D-3)" }} />
           <span className="fc-swatch hatch" style={{ background: "var(--mid)" }} />
-          Your picks
+          <span className="fc-swatch hatch" style={{ background: "var(--R-3)" }} />
+          Your picks (hatched)
         </span>
       </div>
       <p className="muted small fc-map-hint">
-        <strong>{narrow ? "Tap" : "Click"} a state to change it:</strong> model → {sides.D.short} → {sides.R.short} → tossup → model. Maine and Nebraska also award one vote per district ({narrow ? "buttons above" : "tiles at right"}).
+        <strong>{narrow ? "Tap" : "Click"} a state to colour it</strong> Safe, Likely or Lean {sides.D.short}, Tossup, or Lean, Likely or Safe {sides.R.short}; "Use model" clears
+        your pick. Maine and Nebraska also award one vote per district ({narrow ? "buttons above" : "tiles at right"}).
       </p>
-      <Tooltip tip={hover && tipContent ? { x: hover.x, y: hover.y, content: tipContent } : null} />
+      <Tooltip tip={hover && tipContent && !open ? { x: hover.x, y: hover.y, content: tipContent } : null} />
+      {open && units[open.code] ? (
+        <RatingPicker
+          key={open.n}
+          u={units[open.code]}
+          sides={sides}
+          anchor={open.anchor}
+          sheet={sheet}
+          onPick={(o) => {
+            onSet(open.code, o);
+            close(true);
+          }}
+          onClose={close}
+        />
+      ) : null}
     </div>
   );
 }
@@ -203,11 +260,12 @@ type TapGroupProps = {
   label: (code: string) => string;
   units: Record<string, UnitProjection>;
   sides: Sides;
-  onCycle: (code: string) => void;
+  openCode: string | null;
+  onOpen: (code: string, e: MouseEvent<Element>) => void;
 };
 
-/** Phone-sized buttons for units too small to tap on the map: same colours, hatch and click cycle. */
-function TapGroup({ title, codes, label, units, sides, onCycle }: TapGroupProps) {
+/** Phone-sized buttons for units too small to tap on the map: same colours and hatch, same colour picker. */
+function TapGroup({ title, codes, label, units, sides, openCode, onOpen }: TapGroupProps) {
   return (
     <div className="fc-tapgroup" role="group" aria-label={title}>
       <div className="fc-tapgroup-title">{title}</div>
@@ -222,7 +280,9 @@ function TapGroup({ title, codes, label, units, sides, onCycle }: TapGroupProps)
               className={`fc-tap${strongFill(u) ? " strong" : ""}${u.override ? " hatch" : ""}`}
               style={unitSwatch(u)}
               aria-label={unitFacts(u, sides)}
-              onClick={() => onCycle(code)}
+              aria-haspopup="dialog"
+              aria-expanded={openCode === code}
+              onClick={(e) => onOpen(code, e)}
             >
               {label(code)}
             </button>

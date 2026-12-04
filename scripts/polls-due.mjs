@@ -1,11 +1,14 @@
-// Decide whether the 2028 poll refresh should run in this workflow run. The polls are refreshed once a day, on
-// the first run at or after 7 a.m. Central time (America/Chicago, so daylight saving is handled). The hourly
-// runs that refresh the 2026 results act as catch-ups when GitHub delays or drops the 7 a.m. run.
+// Decide whether a daily data refresh should run in this workflow run: the 2028 polls and, until the count is
+// final, the 2026 results. Each refreshes once a day, on the first run at or after 7 a.m. Central time
+// (America/Chicago, so daylight saving is handled). The later daily crons catch up when GitHub delays or drops
+// the 7 a.m. run.
 //
-//   node scripts/polls-due.mjs [file]     prints "due=true" or "due=false" (and appends it to $GITHUB_OUTPUT)
+//   node scripts/polls-due.mjs [file] [name]   prints "<name>=true|false" (default name "due") and appends it to
+//                                              $GITHUB_OUTPUT
 //
-// Manual runs (workflow_dispatch) always refresh; pushes never do (they deploy the polls already published).
-// A scheduled run refreshes when it is past 7 a.m. Central and the file's checkedAt is from before today's 7 a.m.
+// Manual runs (workflow_dispatch) always refresh; pushes never do (they deploy the data already published).
+// A scheduled run refreshes when it is past 7 a.m. Central and the file's checkedAt (or generatedAt) is from
+// before today's 7 a.m. A 2026 results file whose Open America count is final is never due again.
 import fs from "node:fs";
 
 export const ZONE = "America/Chicago";
@@ -33,13 +36,14 @@ export function isDue(now, checkedAt) {
 }
 
 function decide(event, file) {
-  if (event === "workflow_dispatch") return { due: true, why: "manual run" };
-  if (event !== "schedule") return { due: false, why: `${event || "local"} run: the published polls are kept` };
-  let checkedAt = null;
+  let f = null;
   try {
-    const f = JSON.parse(fs.readFileSync(file, "utf8"));
-    checkedAt = f.checkedAt ?? f.generatedAt ?? null;
+    f = JSON.parse(fs.readFileSync(file, "utf8"));
   } catch {}
+  if (f?.openamerica?.final === true) return { due: false, why: "the count is final" };
+  if (event === "workflow_dispatch") return { due: true, why: "manual run" };
+  if (event !== "schedule") return { due: false, why: `${event || "local"} run: the published data is kept` };
+  const checkedAt = f?.checkedAt ?? f?.generatedAt ?? null;
   const now = new Date();
   const due = isDue(now, checkedAt);
   const n = central(now);
@@ -47,7 +51,8 @@ function decide(event, file) {
 }
 
 if (import.meta.url === `file://${process.argv[1]}`) {
+  const name = process.argv[3] ?? "due";
   const { due, why } = decide(process.env.GITHUB_EVENT_NAME, process.argv[2] ?? "public/data/polls-2028.json");
-  console.log(`due=${due} (${why})`);
-  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `due=${due}\n`);
+  console.log(`${name}=${due} (${why})`);
+  if (process.env.GITHUB_OUTPUT) fs.appendFileSync(process.env.GITHUB_OUTPUT, `${name}=${due}\n`);
 }
